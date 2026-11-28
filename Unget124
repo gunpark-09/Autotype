@@ -11188,7 +11188,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V8 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -13825,12 +13825,17 @@ pcall(function()
                     local extra = #list - cap
                     if extra > 0 then
                         local visibleScope = (scope == S.chatMode) or ((S.chatMode == "rank" or S.chatMode == "extra") and scope == "global")
-                        if (not visibleScope) or atBottom then
-                            local n = math.min(extra, (extra > 6) and 4 or 1)
-                            for i = 1, n do
-                                local c = list[i]
-                                if c and c.Parent then c:Destroy(); removed = removed + 1 end
+                        local n = math.min(extra, (extra > 6) and 4 or 1)
+                        local cut = 0
+                        for i = 1, n do
+                            local c = list[i]
+                            if c and c.Parent then
+                                if visibleScope and c.Visible then cut = cut + c.AbsoluteSize.Y + 7 end
+                                c:Destroy(); removed = removed + 1
                             end
+                        end
+                        if cut > 0 and not atBottom then
+                            feed.CanvasPosition = Vector2.new(0, math.max(0, feed.CanvasPosition.Y - cut))
                         end
                     end
                 end
