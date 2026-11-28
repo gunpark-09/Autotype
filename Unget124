@@ -7457,7 +7457,7 @@ pcall(function()
 
     local function say(key, text, scope, localOnly, askerName)
         local ag = AGENTS[key] or AGENTS.ai
-        S.remoteTypers[BRAND_TITLE] = nil
+        S.remoteTypers[BRAND_TITLE] = nil; S.__aiThink = nil
         local outText = ag.icon .. " " .. ag.name .. "  ·  " .. text
         if localOnly then
             addMessageToFeed("System::" .. BRAND_TITLE, outText, (scope == "dm") and askerName or nil, false, game.JobId, scope)
@@ -7515,7 +7515,7 @@ pcall(function()
     local function listAgents(scope, localOnly, askerName)
         local lines = { "Your AI team — type any handle followed by your request:" }
         table.insert(lines, "@ai General • @nova Code • @sage Math/Study • @lingo Translate • @muse Creative • @atlas Research • @pulse Tools (ping, fps, roll, flip, time, pick, 8ball, pass, rps).")
-        S.remoteTypers[BRAND_TITLE] = nil
+        S.remoteTypers[BRAND_TITLE] = nil; S.__aiThink = nil
         local hubText = "🤖 AI HUB  ·  " .. table.concat(lines, "  ")
         if localOnly then
             addMessageToFeed("System::" .. BRAND_TITLE, hubText, (scope == "dm") and askerName or nil, false, game.JobId, scope)
@@ -7541,7 +7541,7 @@ pcall(function()
         rest = rest:gsub("^%s+", ""):gsub("%s+$", "")
         if rest == "" then
             if key == "ai" then
-                S.remoteTypers[BRAND_TITLE] = tick() + 1
+                S.__aiThink = { exp = tick() + 1, scope = scope }
                 task.delay(0.15, function() say("ai", "Ready when you are. Ask me anything, or type @agents to see every assistant.", scope) end)
             else
                 task.delay(0.15, function() say(key, agent.tag .. " online. Example: @" .. key .. " " .. ((key == "lingo") and "hindi: good morning" or (key == "pulse") and "roll 20" or "your request"), scope) end)
@@ -7553,7 +7553,7 @@ pcall(function()
         local lowRest = rest:lower()
         if lowRest == "agents" or lowRest == "help" or lowRest == "list" then listAgents(scope); return end
 
-        S.remoteTypers[BRAND_TITLE] = tick() + 14
+        S.__aiThink = { exp = tick() + 14, scope = scope }
         task.spawn(function()
             local okAll, errAll = pcall(function()
                 -- local instant tools first
@@ -7609,7 +7609,7 @@ pcall(function()
                 say(key, reply, scope)
             end)
             if not okAll then
-                S.remoteTypers[BRAND_TITLE] = nil
+                S.remoteTypers[BRAND_TITLE] = nil; S.__aiThink = nil
                 warn("[TXR AI Hub] " .. tostring(errAll))
             end
         end)
@@ -11188,7 +11188,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V8 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V9 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -13711,6 +13711,17 @@ pcall(function()
         while _G.TXR_IsPolling and UI.gui and UI.gui.Parent do
             task.wait(0.15)
             local now = tick()
+            local th = S.__aiThink
+            if th then
+                if now >= th.exp then
+                    S.__aiThink = nil
+                    S.remoteTypers[BRAND_TITLE] = nil
+                else
+                    local m2 = S.chatMode
+                    local vis = (th.scope == "global" and (m2 == "global" or m2 == "rank" or m2 == "extra")) or (th.scope == m2)
+                    S.remoteTypers[BRAND_TITLE] = vis and th.exp or nil
+                end
+            end
             for disp, t in pairs(TS) do
                 if now >= t.exp then
                     TS[disp] = nil
@@ -13807,15 +13818,25 @@ pcall(function()
                 if not feed then return end
                 local fps = (_G.TXR_Governor and _G.TXR_Governor.fps) or 60
                 local per = {}
+                S.__clearSeq = S.__clearSeq or 0
+                local clk = os.clock()
                 for _, c in ipairs(feed:GetChildren()) do
                     if c:IsA("Frame") then
                         local sc2 = c:GetAttribute("ChatScope")
                         if sc2 ~= nil then
+                            if c:GetAttribute("TXRSeq") == nil then
+                                S.__clearSeq = S.__clearSeq + 1
+                                c:SetAttribute("TXRSeq", S.__clearSeq)
+                                c:SetAttribute("TXRBorn", clk)
+                            end
                             local l = per[sc2]
                             if not l then l = {}; per[sc2] = l end
                             l[#l + 1] = c
                         end
                     end
+                end
+                for _, l in pairs(per) do
+                    table.sort(l, function(a, b) return (a:GetAttribute("TXRSeq") or 0) < (b:GetAttribute("TXRSeq") or 0) end)
                 end
                 local atBottom = feed.CanvasPosition.Y >= feed.AbsoluteCanvasSize.Y - feed.AbsoluteWindowSize.Y - 320
                 local removed = 0
@@ -13829,7 +13850,7 @@ pcall(function()
                         local cut = 0
                         for i = 1, n do
                             local c = list[i]
-                            if c and c.Parent then
+                            if c and c.Parent and (clk - (c:GetAttribute("TXRBorn") or 0)) > 4 then
                                 if visibleScope and c.Visible then cut = cut + c.AbsoluteSize.Y + 7 end
                                 c:Destroy(); removed = removed + 1
                             end
