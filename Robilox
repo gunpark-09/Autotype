@@ -11188,7 +11188,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V9 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V11 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -12564,7 +12564,7 @@ pcall(function()
                 while #queue > 0 and #ids < 40 do table.insert(ids, table.remove(queue, 1)) end
                 local ok, res = pcall(function()
                     return S.req({
-                        Url = "https://thumbnails.roblox.com/v1/assets?assetIds=" .. table.concat(ids, ",") .. "&returnPolicy=PlaceHolder&size=110x110&format=Png&isCircular=false",
+                        Url = "https://thumbnails.roblox.com/v1/assets?assetIds=" .. table.concat(ids, ",") .. "&returnPolicy=PlaceHolder&size=150x150&format=Png&isCircular=false",
                         Method = "GET", Headers = { ["User-Agent"] = "Roblox/WinInet" }
                     })
                 end)
@@ -12575,14 +12575,20 @@ pcall(function()
                         for _, row in ipairs(dec.data) do
                             if type(row) == "table" and row.targetId then
                                 local st = tostring(row.state or "")
-                                verdict[tostring(row.targetId)] = (st == "Completed" or st == "Pending") and (row.imageUrl ~= nil and row.imageUrl ~= "")
+                                local good = false
+                                if st == "Completed" and type(row.imageUrl) == "string" and row.imageUrl ~= "" then
+                                    local okI, resI = pcall(function() return S.req({ Url = row.imageUrl, Method = "GET", Headers = { ["User-Agent"] = "Roblox/WinInet" } }) end)
+                                    -- placeholder / blank / "unavailable" thumbnails are tiny; real meme art is larger
+                                    good = okI and resI and (resI.StatusCode == 200 or resI.Status == 200) and type(resI.Body) == "string" and #resI.Body >= 7000
+                                end
+                                verdict[tostring(row.targetId)] = good and true or false
                             end
                         end
                     end
                 end
                 for _, id in ipairs(ids) do
                     local v = verdict[id]
-                    if v == nil then v = true end -- service unreachable: keep optimistic
+                    if v == nil then v = false end -- cannot be verified: never show it
                     S.__memeAssetOK[id] = v
                     queued[id] = nil
                     if v == false then dropMeme(id, nil) end
@@ -12802,7 +12808,7 @@ pcall(function()
     local views, current, zTop = {}, nil, 1
 
     local function newView(name)
-        local v = mk("Frame", root, { Name = name, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Colors.Background, BorderSizePixel = 0, Visible = false, ZIndex = 1, ClipsDescendants = true })
+        local v = mk("Frame", root, { Name = name, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Colors.Background, BorderSizePixel = 0, Visible = false, ZIndex = 1, ClipsDescendants = true, Corner = UDim.new(0, 18) })
         views[name] = v
         return v
     end
@@ -12833,7 +12839,8 @@ pcall(function()
         return f, l
     end
     local function mkHeader(view, title, subtitle, backFn)
-        local h = mk("Frame", view, { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Colors.Surface, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 5 })
+        local h = mk("Frame", view, { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Colors.Surface, BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 5, Corner = UDim.new(0, 18) })
+        mk("Frame", h, { Size = UDim2.new(1, 0, 0, 24), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), BackgroundColor3 = Colors.Surface, BorderSizePixel = 0, ZIndex = 5 })
         mk("Frame", h, { Size = UDim2.new(1, 0, 0, 1), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), BackgroundColor3 = rgb(34, 44, 64), BorderSizePixel = 0, ZIndex = 6 })
         local back = mkBtn(h, { Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = rgb(22, 30, 46), ZIndex = 7, Corner = UDim.new(1, 0), TextSize = 18, Font = Enum.Font.GothamBlack }, "‹", backFn)
         local t = mk("TextLabel", h, { Size = UDim2.new(1, -150, 0, 20), Position = UDim2.fromOffset(52, 8), BackgroundTransparency = 1, Text = title, TextColor3 = Colors.Text, Font = Enum.Font.GothamBlack, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7 })
@@ -12878,7 +12885,7 @@ pcall(function()
     mk("UIPadding", chatScroll, { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingBottom = UDim.new(0, 8) })
     local composer = mk("Frame", vChat, { Size = UDim2.new(1, -20, 0, 42), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), BackgroundColor3 = rgb(13, 18, 29), ZIndex = 6, Corner = UDim.new(1, 0), Stroke = { Thickness = 1.2, Color = Colors.PrimaryDark, Transparency = 0.45 } })
     local gcInput = mk("TextBox", composer, { Size = UDim2.new(1, -62, 1, 0), Position = UDim2.fromOffset(16, 0), BackgroundTransparency = 1, Text = "", PlaceholderText = "Message the group...", PlaceholderColor3 = Colors.SubText, TextColor3 = Colors.Text, Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, ZIndex = 7 })
-    local gcSend = mkBtn(composer, { Size = UDim2.fromOffset(32, 32), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -5, 0.5, 0), BackgroundColor3 = Colors.Primary, TextColor3 = Colors.TextDark, ZIndex = 7, Corner = UDim.new(1, 0), TextSize = 15, Font = Enum.Font.GothamBlack }, "➤", function() GC.sendText() end)
+    local gcSend = mkBtn(composer, { Size = UDim2.fromOffset(32, 32), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -5, 0.5, 0), BackgroundColor3 = Colors.Primary, TextColor3 = Colors.TextDark, ZIndex = 7, Corner = UDim.new(1, 0), TextSize = 18, Font = Enum.Font.GothamBlack }, ">", function() GC.sendText() end)
     gcInput.FocusLost:Connect(function(enter) if enter then GC.sendText() end end)
 
     -- ======================= PICKER VIEW =======================
@@ -12891,7 +12898,8 @@ pcall(function()
     local pickScroll = mk("ScrollingFrame", vPick, { Size = UDim2.new(1, 0, 1, -190), Position = UDim2.fromOffset(0, 138), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2, ScrollBarImageColor3 = Colors.Primary, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 2 })
     mk("UIListLayout", pickScroll, { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder })
     mk("UIPadding", pickScroll, { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 2) })
-    local pickBar = mk("Frame", vPick, { Size = UDim2.new(1, 0, 0, 50), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), BackgroundColor3 = Colors.Surface, BorderSizePixel = 0, ZIndex = 5 })
+    local pickBar = mk("Frame", vPick, { Size = UDim2.new(1, 0, 0, 50), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), BackgroundColor3 = Colors.Surface, BorderSizePixel = 0, ZIndex = 5, Corner = UDim.new(0, 18) })
+    mk("Frame", pickBar, { Size = UDim2.new(1, 0, 0, 24), BackgroundColor3 = Colors.Surface, BorderSizePixel = 0, ZIndex = 5 })
     local pickCount = mk("TextLabel", pickBar, { Size = UDim2.new(0.5, -12, 1, 0), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1, Text = "0 selected", TextColor3 = Colors.SubText, Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6 })
     local pickGo = mkBtn(pickBar, { Size = UDim2.fromOffset(150, 34), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), BackgroundColor3 = Colors.Primary, TextColor3 = Colors.TextDark, ZIndex = 6, Corner = UDim.new(1, 0), TextSize = 12, Font = Enum.Font.GothamBlack }, "Create Group", function() GC.confirmPicker() end)
 
@@ -13181,7 +13189,7 @@ pcall(function()
             mk("TextLabel", row, { Size = UDim2.new(1, -110, 0, 15), Position = UDim2.fromOffset(48, 6), BackgroundTransparency = 1, Text = c.disp, TextColor3 = Colors.Text, Font = Enum.Font.GothamBold, TextSize = 11.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4 })
             mk("TextLabel", row, { Size = UDim2.new(1, -110, 0, 12), Position = UDim2.fromOffset(48, 24), BackgroundTransparency = 1, Text = "@" .. c.name .. "  •  ● online", TextColor3 = Colors.OnlineGreen, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4 })
             local chk = mk("Frame", row, { Size = UDim2.fromOffset(20, 20), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), BackgroundColor3 = picked[c.low] and Colors.Primary or rgb(22, 30, 46), ZIndex = 4, Corner = UDim.new(1, 0), Stroke = { Thickness = 1.2, Color = picked[c.low] and Colors.Primary or rgb(60, 74, 100), Transparency = 0.2 } })
-            mk("TextLabel", chk, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = picked[c.low] and "✓" or "", TextColor3 = Colors.TextDark, Font = Enum.Font.GothamBlack, TextSize = 12, ZIndex = 5 })
+            mk("TextLabel", chk, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", TextColor3 = Colors.TextDark, Font = Enum.Font.GothamBlack, TextSize = 12, ZIndex = 5 })
             row.MouseButton1Click:Connect(function()
                 if picked[c.low] then picked[c.low] = nil else
                     if cnt(picked) + (pickGid and cnt(GC.groups[pickGid].members) + cnt(GC.groups[pickGid].pending) or 1) >= MAX_MEMBERS then notify("Group is full", "Maximum " .. MAX_MEMBERS .. " members per group.", nil, 3); return end
@@ -13271,7 +13279,7 @@ pcall(function()
             local b = mkBtn(infoScroll, { Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = rgb(16, 22, 34), TextColor3 = color, LayoutOrder = ord(), ZIndex = 3, Corner = UDim.new(0, 12), TextSize = 11.5, Stroke = { Thickness = 1, Color = color, Transparency = 0.6 } }, text, cb)
             return b
         end
-        actionBtn("＋  Add members", Colors.Primary, function() GC.openPicker("add", gid) end)
+        actionBtn("+  Add members", Colors.Primary, function() GC.openPicker("add", gid) end)
         if amOwner then
             local rn = mk("TextBox", infoScroll, { Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = rgb(16, 22, 34), Text = "", PlaceholderText = "Rename group (press Enter)", PlaceholderColor3 = Colors.SubText, TextColor3 = Colors.Text, Font = Enum.Font.GothamBold, TextSize = 11.5, ClearTextOnFocus = false, LayoutOrder = ord(), ZIndex = 3, Corner = UDim.new(0, 12), Stroke = { Thickness = 1, Color = rgb(42, 52, 74), Transparency = 0.2 } })
             rn.FocusLost:Connect(function(enter)
@@ -13293,7 +13301,7 @@ pcall(function()
                 mk("TextLabel", row, { Size = UDim2.fromOffset(52, 16), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, (amOwner and u ~= me and not pendingRow) and -44 or -10, 0.5, 0), BackgroundColor3 = tagColor, BackgroundTransparency = 0.8, Text = tagText, TextColor3 = tagColor, Font = Enum.Font.GothamBlack, TextSize = 8, ZIndex = 4, Corner = UDim.new(1, 0) })
             end
             if amOwner and u ~= me and not pendingRow then
-                mkBtn(row, { Size = UDim2.fromOffset(28, 28), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), BackgroundColor3 = rgb(40, 18, 26), TextColor3 = Colors.Danger, ZIndex = 5, Corner = UDim.new(1, 0), TextSize = 11 }, "✕", function()
+                mkBtn(row, { Size = UDim2.fromOffset(28, 28), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), BackgroundColor3 = rgb(40, 18, 26), TextColor3 = Colors.Danger, ZIndex = 5, Corner = UDim.new(1, 0), TextSize = 12 }, "x", function()
                     GC.emit({ k = "k", g = gid, x = u, u = me, d = lp.DisplayName }); GC.openInfo(gid)
                 end)
             end
@@ -13307,7 +13315,7 @@ pcall(function()
             mk("TextLabel", infoScroll, { Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, Text = "INVITED", TextColor3 = Colors.SubText, Font = Enum.Font.GothamBlack, TextSize = 9.5, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = ord(), ZIndex = 3 })
             for _, it in ipairs(plist) do memberRow(it.u, it.d, "PENDING", Colors.Warning, true) end
         end
-        actionBtn("⎋  Leave group", Colors.Danger, function()
+        actionBtn("Leave group", Colors.Danger, function()
             GC.emit({ k = "l", g = gid, u = me, d = lp.DisplayName })
             GC.viewGid = nil
             GC.renderList()
@@ -13661,6 +13669,9 @@ pcall(function()
         return origSendGC(overrideText)
     end
 
+    pcall(function()
+        makeDraggable(UI.mainFrame, { listHeader, chatHeader, pickHeader, infoHeader }, UI.aura, false)
+    end)
     GC.renderList()
     refreshBadge()
 end)
@@ -13814,6 +13825,7 @@ pcall(function()
         while _G.TXR_IsPolling and UI.gui and UI.gui.Parent do
             task.wait(0.35)
             pcall(function()
+                if (S.__txBusyUntil or 0) > os.clock() then return end
                 local feed = UI.messageFeed
                 if not feed then return end
                 local fps = (_G.TXR_Governor and _G.TXR_Governor.fps) or 60
@@ -13905,5 +13917,223 @@ pcall(function()
             end
         end)
         return prevAdd(rawUserName, msg, privateUserTarget, isPrivateSender, msgJobId, scopeType, ...)
+    end
+end)
+
+-- =========================================================
+-- ✨ TXR V10 ENGINES: DM preview ("New message" / "Sent message"), cross-client Reactions,
+--    Hitch Smoother (profile open / UI re-open)
+-- =========================================================
+pcall(function()
+    local me = lp.Name:lower()
+
+    -- 1) DM inbox preview: never paints raw / long text (fixes the overlapped multi-line glitch)
+    pcall(function()
+        local view = UI.dmInboxView
+        if not view then return end
+        view.DescendantAdded:Connect(function(inst)
+            if not inst:IsA("TextLabel") then return end
+            task.defer(function()
+                pcall(function()
+                    if not inst.Parent then return end
+                    if inst.Position.X.Offset ~= 54 or inst.Position.Y.Offset ~= 27 or inst.Size.Y.Offset ~= 16 then return end
+                    local t = inst.Text
+                    inst.TextWrapped = false
+                    inst.RichText = false
+                    if t:lower():find("gif / meme", 1, true) then return end
+                    if #t < 40 and t:sub(-3) == "..." then return end
+                    if t:sub(1, 5) == "You: " then
+                        inst.Text = sc("Sent message")
+                    elseif t ~= "" then
+                        inst.Text = sc("New message")
+                    end
+                end)
+            end)
+        end)
+    end)
+
+    -- 2) Reactions that both players see (canonical author+text key instead of per-client ids)
+    S.__canonByKey = {}
+    local canonCount = 0
+    local prevAddR = addMessageToFeed
+    addMessageToFeed = function(rawUserName, msg, ...)
+        local extraArgs = table.pack(...)
+        pcall(function()
+            if type(rawUserName) == "string" and type(msg) == "string" then
+                local au = rawUserName:match("^(.-)::") or rawUserName
+                local body = msg:match("^%[REP:[^|]+|[^%]]+%]%s*(.*)$") or msg
+                local eid = extraArgs[6]
+                local key = eid or (au .. "_" .. body:sub(1, 24))
+                canonCount = canonCount + 1
+                if canonCount > 500 then S.__canonByKey = {}; canonCount = 0 end
+                S.__canonByKey[key] = { a = au:lower(), t = body:sub(1, 24) }
+            end
+        end)
+        return prevAddR(rawUserName, msg, ...)
+    end
+
+    local origBR = broadcastReactionPacket
+    broadcastReactionPacket = function(msgId, emojiStr, isRemoving)
+        origBR(msgId, emojiStr, isRemoving)
+        local info = S.__canonByKey[msgId]
+        if not info then return end
+        local canon = "c~" .. info.a .. "~" .. (info.t:gsub("|", "_"))
+        task.spawn(function()
+            if not S.req then return end
+            pcall(function()
+                S.req({
+                    Url = S.SERVER_URL .. "/send", Method = "POST",
+                    Headers = { ["Content-Type"] = "application/json", ["User-Agent"] = "Roblox/WinInet" },
+                    Body = Svc.Http:JSONEncode({
+                        user = lp.Name .. "::" .. lp.DisplayName,
+                        msg = string.format("%s:%s|%s", isRemoving and "__UNREACT__" or "__REACT__", canon, tostring(emojiStr)),
+                        jobId = game.JobId, hidden = true
+                    })
+                })
+            end)
+        end)
+    end
+
+    local function findCardHook(author, text24)
+        local needle = (author .. " " .. text24):lower()
+        local bestKey, bestSeq = nil, -1
+        for key, card in pairs(S.cardWrapperById) do
+            if card and card.Parent then
+                local blob = card:GetAttribute("SearchBlob")
+                if type(blob) == "string" and blob:lower():find(needle, 1, true) then
+                    local sq = card:GetAttribute("TXRSeq") or 0
+                    if sq >= bestSeq then bestKey, bestSeq = key, sq end
+                end
+            end
+        end
+        return bestKey and S.cardReactionHooks[bestKey] or nil
+    end
+
+    local prevHookR = checkAndTriggerDynamicIslandPacket
+    checkAndTriggerDynamicIslandPacket = function(msgStr, rawUserField, isReplay)
+        if type(msgStr) == "string" then
+            local un = false
+            local cid, em = msgStr:match("^__REACT__:(c~[^|]+)|(.*)$")
+            if not cid then
+                cid, em = msgStr:match("^__UNREACT__:(c~[^|]+)|(.*)$")
+                un = (cid ~= nil)
+            end
+            if cid then
+                local actor = (tostring(rawUserField or ""):match("^(.-)::") or ""):lower()
+                if actor ~= me then
+                    pcall(function()
+                        local au, tx = cid:match("^c~(.-)~(.*)$")
+                        if au and tx then
+                            local hook = findCardHook(au, tx)
+                            if hook then hook(em, un) end
+                        end
+                    end)
+                end
+                return true
+            end
+        end
+        return prevHookR(msgStr, rawUserField, isReplay)
+    end
+
+    -- 3) Hitch smoother: profile open / UI re-open get a quiet window (background loops pause)
+    local origOP = S.openProfile
+    if origOP then
+        S.openProfile = function(...)
+            S.__txBusyUntil = os.clock() + 1.5
+            local args = table.pack(...)
+            task.spawn(function()
+                Svc.Run.RenderStepped:Wait()
+                pcall(origOP, table.unpack(args, 1, args.n))
+            end)
+        end
+    end
+    pcall(function()
+        UI.openBtn.MouseButton1Click:Connect(function() S.__txBusyUntil = os.clock() + 1.4 end)
+    end)
+end)
+
+-- =========================================================
+-- 🎯 TXR V11 ENGINES: Avatar-Frame Aligner (rank rows / podium / lists), Smart Action Menu (auto width)
+-- =========================================================
+pcall(function()
+    local function alignFrameRoot(root)
+        pcall(function()
+            if not root or not root.Parent then return end
+            local host = root.Parent
+            local rc = root.AbsolutePosition + root.AbsoluteSize / 2
+            local best, bestD = nil, math.huge
+            for _, ch in ipairs(host:GetChildren()) do
+                if (ch:IsA("ImageLabel") or ch:IsA("ImageButton")) and ch.Name:sub(1, 4) ~= "TXR_"
+                    and ch.AbsoluteSize.X > 10 and ch.AbsoluteSize.X <= root.AbsoluteSize.X + 1 then
+                    local d = ((ch.AbsolutePosition + ch.AbsoluteSize / 2) - rc).Magnitude
+                    if d < bestD then best, bestD = ch, d end
+                end
+            end
+            if not best or bestD < 0.6 then return end
+            local ic = best.AbsolutePosition + best.AbsoluteSize / 2
+            local dx, dy = ic.X - rc.X, ic.Y - rc.Y
+            local k = 1
+            if root.Size.X.Offset > 0 and root.AbsoluteSize.X > 0 then k = root.AbsoluteSize.X / root.Size.X.Offset end
+            if k <= 0 then k = 1 end
+            root.Position = root.Position + UDim2.fromOffset(dx / k, dy / k)
+        end)
+    end
+    local function watchRoot(root)
+        if root:GetAttribute("TXRAligned") then return end
+        root:SetAttribute("TXRAligned", true)
+        task.spawn(function()
+            for _, d in ipairs({ 0.05, 0.3, 0.9, 2.2, 5 }) do
+                task.wait(d)
+                alignFrameRoot(root)
+            end
+        end)
+    end
+    local function consider(inst)
+        if inst:IsA("Frame") and (inst.Name == "TXR_ActiveAvatarFrame_Back" or inst.Name == "TXR_ActiveAvatarFrame_Front") then
+            watchRoot(inst)
+        end
+    end
+    UI.gui.DescendantAdded:Connect(consider)
+    for _, d in ipairs(UI.gui:GetDescendants()) do consider(d) end
+    -- re-align when the user flips tabs (rank list re-flows)
+    task.spawn(function()
+        local lastMode = S.chatMode
+        while _G.TXR_IsPolling and UI.gui and UI.gui.Parent do
+            task.wait(0.8)
+            if S.chatMode ~= lastMode then
+                lastMode = S.chatMode
+                task.wait(0.4)
+                for _, d in ipairs(UI.gui:GetDescendants()) do
+                    if d:IsA("Frame") and (d.Name == "TXR_ActiveAvatarFrame_Back" or d.Name == "TXR_ActiveAvatarFrame_Front") then
+                        alignFrameRoot(d)
+                    end
+                end
+            end
+        end
+    end)
+
+    -- Smart action menu: the capsule always fits its buttons (owner has more buttons than a normal user)
+    local am = UI.actionMenu
+    if am then
+        am.AutomaticSize = Enum.AutomaticSize.X
+        am.Size = UDim2.fromOffset(0, 32)
+        mk("UIPadding", am, { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) })
+        local function fit()
+            task.defer(function()
+                pcall(function()
+                    if not am.Visible then return end
+                    local mf = UI.mainFrame
+                    local k = (mf.AbsoluteSize.X > 0 and mf.Size.X.Offset > 0) and (mf.AbsoluteSize.X / mf.Size.X.Offset) or 1
+                    local w = am.AbsoluteSize.X / k
+                    local maxX = math.max(8, mf.Size.X.Offset - w - 8)
+                    local x = math.clamp(am.Position.X.Offset, 8, maxX)
+                    if math.abs(x - am.Position.X.Offset) > 0.5 then
+                        am.Position = UDim2.fromOffset(x, am.Position.Y.Offset)
+                    end
+                end)
+            end)
+        end
+        am:GetPropertyChangedSignal("Visible"):Connect(fit)
+        am:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
     end
 end)
