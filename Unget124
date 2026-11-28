@@ -11188,7 +11188,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V10 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V11 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -12564,7 +12564,7 @@ pcall(function()
                 while #queue > 0 and #ids < 40 do table.insert(ids, table.remove(queue, 1)) end
                 local ok, res = pcall(function()
                     return S.req({
-                        Url = "https://thumbnails.roblox.com/v1/assets?assetIds=" .. table.concat(ids, ",") .. "&returnPolicy=PlaceHolder&size=110x110&format=Png&isCircular=false",
+                        Url = "https://thumbnails.roblox.com/v1/assets?assetIds=" .. table.concat(ids, ",") .. "&returnPolicy=PlaceHolder&size=150x150&format=Png&isCircular=false",
                         Method = "GET", Headers = { ["User-Agent"] = "Roblox/WinInet" }
                     })
                 end)
@@ -12575,14 +12575,20 @@ pcall(function()
                         for _, row in ipairs(dec.data) do
                             if type(row) == "table" and row.targetId then
                                 local st = tostring(row.state or "")
-                                verdict[tostring(row.targetId)] = (st == "Completed" or st == "Pending") and (row.imageUrl ~= nil and row.imageUrl ~= "")
+                                local good = false
+                                if st == "Completed" and type(row.imageUrl) == "string" and row.imageUrl ~= "" then
+                                    local okI, resI = pcall(function() return S.req({ Url = row.imageUrl, Method = "GET", Headers = { ["User-Agent"] = "Roblox/WinInet" } }) end)
+                                    -- placeholder / blank / "unavailable" thumbnails are tiny; real meme art is larger
+                                    good = okI and resI and (resI.StatusCode == 200 or resI.Status == 200) and type(resI.Body) == "string" and #resI.Body >= 7000
+                                end
+                                verdict[tostring(row.targetId)] = good and true or false
                             end
                         end
                     end
                 end
                 for _, id in ipairs(ids) do
                     local v = verdict[id]
-                    if v == nil then v = true end -- service unreachable: keep optimistic
+                    if v == nil then v = false end -- cannot be verified: never show it
                     S.__memeAssetOK[id] = v
                     queued[id] = nil
                     if v == false then dropMeme(id, nil) end
@@ -12802,7 +12808,7 @@ pcall(function()
     local views, current, zTop = {}, nil, 1
 
     local function newView(name)
-        local v = mk("Frame", root, { Name = name, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Colors.Background, BorderSizePixel = 0, Visible = false, ZIndex = 1, ClipsDescendants = true })
+        local v = mk("Frame", root, { Name = name, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Colors.Background, BorderSizePixel = 0, Visible = false, ZIndex = 1, ClipsDescendants = true, Corner = UDim.new(0, 18) })
         views[name] = v
         return v
     end
@@ -12833,7 +12839,8 @@ pcall(function()
         return f, l
     end
     local function mkHeader(view, title, subtitle, backFn)
-        local h = mk("Frame", view, { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Colors.Surface, BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 5 })
+        local h = mk("Frame", view, { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Colors.Surface, BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 5, Corner = UDim.new(0, 18) })
+        mk("Frame", h, { Size = UDim2.new(1, 0, 0, 24), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), BackgroundColor3 = Colors.Surface, BorderSizePixel = 0, ZIndex = 5 })
         mk("Frame", h, { Size = UDim2.new(1, 0, 0, 1), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), BackgroundColor3 = rgb(34, 44, 64), BorderSizePixel = 0, ZIndex = 6 })
         local back = mkBtn(h, { Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = rgb(22, 30, 46), ZIndex = 7, Corner = UDim.new(1, 0), TextSize = 18, Font = Enum.Font.GothamBlack }, "‹", backFn)
         local t = mk("TextLabel", h, { Size = UDim2.new(1, -150, 0, 20), Position = UDim2.fromOffset(52, 8), BackgroundTransparency = 1, Text = title, TextColor3 = Colors.Text, Font = Enum.Font.GothamBlack, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7 })
@@ -12891,7 +12898,8 @@ pcall(function()
     local pickScroll = mk("ScrollingFrame", vPick, { Size = UDim2.new(1, 0, 1, -190), Position = UDim2.fromOffset(0, 138), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2, ScrollBarImageColor3 = Colors.Primary, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 2 })
     mk("UIListLayout", pickScroll, { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder })
     mk("UIPadding", pickScroll, { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 2) })
-    local pickBar = mk("Frame", vPick, { Size = UDim2.new(1, 0, 0, 50), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), BackgroundColor3 = Colors.Surface, BorderSizePixel = 0, ZIndex = 5 })
+    local pickBar = mk("Frame", vPick, { Size = UDim2.new(1, 0, 0, 50), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), BackgroundColor3 = Colors.Surface, BorderSizePixel = 0, ZIndex = 5, Corner = UDim.new(0, 18) })
+    mk("Frame", pickBar, { Size = UDim2.new(1, 0, 0, 24), BackgroundColor3 = Colors.Surface, BorderSizePixel = 0, ZIndex = 5 })
     local pickCount = mk("TextLabel", pickBar, { Size = UDim2.new(0.5, -12, 1, 0), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1, Text = "0 selected", TextColor3 = Colors.SubText, Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6 })
     local pickGo = mkBtn(pickBar, { Size = UDim2.fromOffset(150, 34), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), BackgroundColor3 = Colors.Primary, TextColor3 = Colors.TextDark, ZIndex = 6, Corner = UDim.new(1, 0), TextSize = 12, Font = Enum.Font.GothamBlack }, "Create Group", function() GC.confirmPicker() end)
 
@@ -14042,4 +14050,90 @@ pcall(function()
     pcall(function()
         UI.openBtn.MouseButton1Click:Connect(function() S.__txBusyUntil = os.clock() + 1.4 end)
     end)
+end)
+
+-- =========================================================
+-- 🎯 TXR V11 ENGINES: Avatar-Frame Aligner (rank rows / podium / lists), Smart Action Menu (auto width)
+-- =========================================================
+pcall(function()
+    local function alignFrameRoot(root)
+        pcall(function()
+            if not root or not root.Parent then return end
+            local host = root.Parent
+            local rc = root.AbsolutePosition + root.AbsoluteSize / 2
+            local best, bestD = nil, math.huge
+            for _, ch in ipairs(host:GetChildren()) do
+                if (ch:IsA("ImageLabel") or ch:IsA("ImageButton")) and ch.Name:sub(1, 4) ~= "TXR_"
+                    and ch.AbsoluteSize.X > 10 and ch.AbsoluteSize.X <= root.AbsoluteSize.X + 1 then
+                    local d = ((ch.AbsolutePosition + ch.AbsoluteSize / 2) - rc).Magnitude
+                    if d < bestD then best, bestD = ch, d end
+                end
+            end
+            if not best or bestD < 0.6 then return end
+            local ic = best.AbsolutePosition + best.AbsoluteSize / 2
+            local dx, dy = ic.X - rc.X, ic.Y - rc.Y
+            local k = 1
+            if root.Size.X.Offset > 0 and root.AbsoluteSize.X > 0 then k = root.AbsoluteSize.X / root.Size.X.Offset end
+            if k <= 0 then k = 1 end
+            root.Position = root.Position + UDim2.fromOffset(dx / k, dy / k)
+        end)
+    end
+    local function watchRoot(root)
+        if root:GetAttribute("TXRAligned") then return end
+        root:SetAttribute("TXRAligned", true)
+        task.spawn(function()
+            for _, d in ipairs({ 0.05, 0.3, 0.9, 2.2, 5 }) do
+                task.wait(d)
+                alignFrameRoot(root)
+            end
+        end)
+    end
+    local function consider(inst)
+        if inst:IsA("Frame") and (inst.Name == "TXR_ActiveAvatarFrame_Back" or inst.Name == "TXR_ActiveAvatarFrame_Front") then
+            watchRoot(inst)
+        end
+    end
+    UI.gui.DescendantAdded:Connect(consider)
+    for _, d in ipairs(UI.gui:GetDescendants()) do consider(d) end
+    -- re-align when the user flips tabs (rank list re-flows)
+    task.spawn(function()
+        local lastMode = S.chatMode
+        while _G.TXR_IsPolling and UI.gui and UI.gui.Parent do
+            task.wait(0.8)
+            if S.chatMode ~= lastMode then
+                lastMode = S.chatMode
+                task.wait(0.4)
+                for _, d in ipairs(UI.gui:GetDescendants()) do
+                    if d:IsA("Frame") and (d.Name == "TXR_ActiveAvatarFrame_Back" or d.Name == "TXR_ActiveAvatarFrame_Front") then
+                        alignFrameRoot(d)
+                    end
+                end
+            end
+        end
+    end)
+
+    -- Smart action menu: the capsule always fits its buttons (owner has more buttons than a normal user)
+    local am = UI.actionMenu
+    if am then
+        am.AutomaticSize = Enum.AutomaticSize.X
+        am.Size = UDim2.fromOffset(0, 32)
+        mk("UIPadding", am, { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) })
+        local function fit()
+            task.defer(function()
+                pcall(function()
+                    if not am.Visible then return end
+                    local mf = UI.mainFrame
+                    local k = (mf.AbsoluteSize.X > 0 and mf.Size.X.Offset > 0) and (mf.AbsoluteSize.X / mf.Size.X.Offset) or 1
+                    local w = am.AbsoluteSize.X / k
+                    local maxX = math.max(8, mf.Size.X.Offset - w - 8)
+                    local x = math.clamp(am.Position.X.Offset, 8, maxX)
+                    if math.abs(x - am.Position.X.Offset) > 0.5 then
+                        am.Position = UDim2.fromOffset(x, am.Position.Y.Offset)
+                    end
+                end)
+            end)
+        end
+        am:GetPropertyChangedSignal("Visible"):Connect(fit)
+        am:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+    end
 end)
