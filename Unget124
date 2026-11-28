@@ -7458,7 +7458,8 @@ pcall(function()
     local function say(key, text, scope)
         local ag = AGENTS[key] or AGENTS.ai
         S.remoteTypers[BRAND_TITLE] = nil
-        addMessageToFeed("System::" .. BRAND_TITLE, ag.icon .. " " .. ag.name .. "  ·  " .. text, nil, false, game.JobId, scope)
+        local outText = ag.icon .. " " .. ag.name .. "  ·  " .. text
+        if S.__aiOut then S.__aiOut(outText, scope) else addMessageToFeed("System::" .. BRAND_TITLE, outText, nil, false, game.JobId, scope) end
     end
 
     local function pulseTool(q, scope)
@@ -7513,7 +7514,8 @@ pcall(function()
         local lines = { "Your AI team — type any handle followed by your request:" }
         table.insert(lines, "@ai General • @nova Code • @sage Math/Study • @lingo Translate • @muse Creative • @atlas Research • @pulse Tools (ping, fps, roll, flip, time, pick, 8ball, pass, rps).")
         S.remoteTypers[BRAND_TITLE] = nil
-        addMessageToFeed("System::" .. BRAND_TITLE, "🤖 AI HUB  ·  " .. table.concat(lines, "  "), nil, false, game.JobId, scope)
+        local hubText = "🤖 AI HUB  ·  " .. table.concat(lines, "  ")
+        if S.__aiOut then S.__aiOut(hubText, scope) else addMessageToFeed("System::" .. BRAND_TITLE, hubText, nil, false, game.JobId, scope) end
     end
 
     local function handle(rawQuery)
@@ -12938,10 +12940,24 @@ pcall(function()
     -- ---------------------------------------------------------
     -- entry button + badge
     -- ---------------------------------------------------------
-    local entryBtn = createHeaderBtn("GC", function() if GC.open then GC.close() else GC.openUI() end end, 34)
-    entryBtn.LayoutOrder = -10
-    entryBtn.TextColor3 = Colors.Primary
-    pcall(function() headerRightCluster.Size = headerRightCluster.Size + UDim2.fromOffset(39, 0) end)
+    local entryBtn = mk("TextButton", UI.dmHeaderBar, {
+        Size = UDim2.fromOffset(38, 22), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -94, 0.5, 0),
+        BackgroundColor3 = Colors.ActiveTint, Text = "GC", TextColor3 = Colors.Primary,
+        Font = Enum.Font.GothamBlack, TextSize = 8.8, AutoButtonColor = false, ZIndex = 20,
+        Corner = UDim.new(1, 0), Stroke = { Color = Colors.Purple, Thickness = 0.9, Transparency = 0.3 }
+    })
+    applySpringHover(entryBtn)
+    crispText(entryBtn, 0.35)
+    entryBtn.MouseButton1Click:Connect(function() pcall(function() if GC.open then GC.close() else GC.openUI() end end) end)
+    pcall(function()
+        for _, c in ipairs(UI.dmHeaderBar:GetChildren()) do
+            if c:IsA("TextButton") and c ~= entryBtn and tostring(c.Text):sub(1, 1) == "+" then
+                entryBtn.Visible = c.Visible
+                c:GetPropertyChangedSignal("Visible"):Connect(function() entryBtn.Visible = c.Visible end)
+                break
+            end
+        end
+    end)
     local badge = mk("Frame", entryBtn, { Size = UDim2.fromOffset(14, 14), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -2, 0, 2), BackgroundColor3 = Colors.Danger, Visible = false, ZIndex = 40, Corner = UDim.new(1, 0) })
     local badgeTxt = mk("TextLabel", badge, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "0", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBlack, TextSize = 8, ZIndex = 41 })
     local function totalAlerts()
@@ -13639,4 +13655,173 @@ pcall(function()
 
     GC.renderList()
     refreshBadge()
+end)
+
+-- =========================================================
+-- 🧹 TXR V6 ENGINES: Scoped Typing, Shared AI Replies, Smart Clear (anti-hang / anti-vanish)
+-- =========================================================
+pcall(function()
+    local me = lp.Name:lower()
+    local TS = {}      -- typers: disp -> {scope, extra, from, exp}
+    local seenAI = {}
+
+    -- 1) scoped typing: the typing packet now says WHERE the user is typing ------------
+    local prevReqT = S.req
+    if prevReqT then
+        S.req = function(opts, ...)
+            if type(opts) == "table" and opts.Method == "POST" and type(opts.Url) == "string"
+                and opts.Url:find("/send", 1, true) and type(opts.Body) == "string"
+                and opts.Body:find('"msg":"__TYPING__"', 1, true) then
+                local mode = S.chatMode
+                local scope, extra = "global", ""
+                if mode == "server" then scope, extra = "server", tostring(game.JobId)
+                elseif mode == "dm" then
+                    scope = "dm"
+                    extra = tostring(S.activeDmChatUser or S.privateTarget or ""):lower()
+                    if extra == "" then return { Success = true, StatusCode = 200, Status = 200, Body = "{}" } end
+                end
+                local nb = opts.Body:gsub('"msg":"__TYPING__"', function() return '"msg":"__TYPING__:' .. scope .. "|" .. extra .. '"' end)
+                local o2 = {}
+                for k, v in pairs(opts) do o2[k] = v end
+                o2.Body = nb
+                return prevReqT(o2, ...)
+            end
+            return prevReqT(opts, ...)
+        end
+    end
+
+    local function typerVisible(t)
+        local mode = S.chatMode
+        if t.scope == "global" then return mode == "global" or mode == "rank" or mode == "extra" end
+        if t.scope == "server" then return mode == "server" and t.extra == tostring(game.JobId) end
+        if t.scope == "dm" then
+            return mode == "dm" and t.extra == me and S.activeDmChatUser ~= nil and tostring(S.activeDmChatUser):lower() == t.from
+        end
+        return false
+    end
+    task.spawn(function()
+        while _G.TXR_IsPolling and UI.gui and UI.gui.Parent do
+            task.wait(0.15)
+            local now = tick()
+            for disp, t in pairs(TS) do
+                if now >= t.exp then
+                    TS[disp] = nil
+                    if S.remoteTypers[disp] == t.exp then S.remoteTypers[disp] = nil end
+                elseif typerVisible(t) then
+                    S.remoteTypers[disp] = t.exp
+                elseif S.remoteTypers[disp] == t.exp then
+                    S.remoteTypers[disp] = nil
+                end
+            end
+        end
+    end)
+
+    -- 2) AI replies are shared with everybody in the same chat -----------------------
+    local function newId() return "ai" .. me:sub(1, 4) .. tostring(os.time() % 100000) .. tostring(math.random(1000, 9999)) end
+    S.__aiOut = function(text, scope)
+        local localScope = scope
+        addMessageToFeed("System::" .. BRAND_TITLE, text, nil, false, game.JobId, localScope)
+        local payload = { i = newId(), s = (scope == "server" or scope == "dm") and scope or "global", x = text, j = tostring(game.JobId), t = os.time() }
+        if payload.s == "dm" then
+            payload.to = tostring(S.activeDmChatUser or S.privateTarget or ""):lower()
+            if payload.to == "" then return end
+        end
+        seenAI[payload.i] = true
+        task.spawn(function()
+            if not S.req then return end
+            pcall(function()
+                S.req({ Url = S.SERVER_URL .. "/send", Method = "POST", Headers = { ["Content-Type"] = "application/json", ["User-Agent"] = "Roblox/WinInet" },
+                    Body = Svc.Http:JSONEncode({ user = lp.Name .. "::" .. lp.DisplayName, msg = "__AIR__:" .. Svc.Http:JSONEncode(payload), jobId = game.JobId, hidden = true }) })
+            end)
+        end)
+    end
+
+    local prevHook = checkAndTriggerDynamicIslandPacket
+    checkAndTriggerDynamicIslandPacket = function(msgStr, rawUserField, isReplay)
+        if type(msgStr) == "string" then
+            if msgStr:sub(1, 11) == "__TYPING__:" then
+                if not isReplay then
+                    local nm = tostring(rawUserField or ""):match("^(.-)::") or tostring(rawUserField or "")
+                    local disp = tostring(rawUserField or ""):match("^.-::(.*)$") or nm
+                    local low = nm:lower()
+                    local scope, extra = msgStr:match("^__TYPING__:(%a+)|(.*)$")
+                    if scope and low ~= me and low ~= "system" then
+                        TS[disp] = { scope = scope, extra = extra or "", from = low, exp = tick() + 3.2 }
+                    end
+                end
+                return true
+            elseif msgStr:sub(1, 8) == "__AIR__:" then
+                if not isReplay then
+                    pcall(function()
+                        local ev = Svc.Http:JSONDecode(msgStr:sub(9))
+                        if type(ev) ~= "table" or type(ev.i) ~= "string" or seenAI[ev.i] then return end
+                        seenAI[ev.i] = true
+                        if os.time() - (tonumber(ev.t) or 0) > 90 or type(ev.x) ~= "string" then return end
+                        local nm = tostring(rawUserField or ""):match("^(.-)::") or tostring(rawUserField or "")
+                        if nm:lower() == me then return end
+                        if ev.s == "server" then
+                            if tostring(ev.j) ~= tostring(game.JobId) then return end
+                            addMessageToFeed("System::" .. BRAND_TITLE, ev.x, nil, false, game.JobId, "server")
+                        elseif ev.s == "dm" then
+                            if tostring(ev.to or "") ~= me then return end
+                            addMessageToFeed("System::" .. BRAND_TITLE, ev.x, nm, false, game.JobId, "dm")
+                        else
+                            addMessageToFeed("System::" .. BRAND_TITLE, ev.x, nil, false, game.JobId, "global")
+                        end
+                    end)
+                end
+                return true
+            end
+        end
+        return prevHook(msgStr, rawUserField, isReplay)
+    end
+
+    -- 3) Smart Clear: keep each chat short, remove the oldest cards gently -----------
+    local CAP = { global = 30, server = 30, dm = 40 }
+    S.__smartCap = CAP
+    task.spawn(function()
+        while _G.TXR_IsPolling and UI.gui and UI.gui.Parent do
+            task.wait(0.35)
+            pcall(function()
+                local feed = UI.messageFeed
+                if not feed then return end
+                local fps = (_G.TXR_Governor and _G.TXR_Governor.fps) or 60
+                local per = {}
+                for _, c in ipairs(feed:GetChildren()) do
+                    if c:IsA("Frame") then
+                        local sc2 = c:GetAttribute("ChatScope")
+                        if sc2 ~= nil then
+                            local l = per[sc2]
+                            if not l then l = {}; per[sc2] = l end
+                            l[#l + 1] = c
+                        end
+                    end
+                end
+                local atBottom = feed.CanvasPosition.Y >= feed.AbsoluteCanvasSize.Y - feed.AbsoluteWindowSize.Y - 320
+                local removed = 0
+                for scope, list in pairs(per) do
+                    local cap = CAP[scope] or 30
+                    if fps < 30 then cap = math.max(20, cap - 10) end
+                    local extra = #list - cap
+                    if extra > 0 then
+                        local visibleScope = (scope == S.chatMode) or ((S.chatMode == "rank" or S.chatMode == "extra") and scope == "global")
+                        if (not visibleScope) or atBottom then
+                            local n = math.min(extra, (extra > 12) and 6 or 2)
+                            for i = 1, n do
+                                local c = list[i]
+                                if c and c.Parent then c:Destroy(); removed = removed + 1 end
+                            end
+                        end
+                    end
+                end
+                if removed > 0 then
+                    for k, v in pairs(S.cardWrapperById) do if not v.Parent then S.cardWrapperById[k] = nil end end
+                    for k, list in pairs(S.cardWrapperBySig) do
+                        for i = #list, 1, -1 do if not list[i].Parent then table.remove(list, i) end end
+                        if #list == 0 then S.cardWrapperBySig[k] = nil end
+                    end
+                end
+            end)
+        end
+    end)
 end)
