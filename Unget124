@@ -7455,11 +7455,13 @@ pcall(function()
         return nil
     end
 
-    local function say(key, text, scope)
+    local function say(key, text, scope, localOnly, askerName)
         local ag = AGENTS[key] or AGENTS.ai
         S.remoteTypers[BRAND_TITLE] = nil
         local outText = ag.icon .. " " .. ag.name .. "  ·  " .. text
-        if S.__aiOut then S.__aiOut(outText, scope) else addMessageToFeed("System::" .. BRAND_TITLE, outText, nil, false, game.JobId, scope) end
+        if localOnly then
+            addMessageToFeed("System::" .. BRAND_TITLE, outText, (scope == "dm") and askerName or nil, false, game.JobId, scope)
+        elseif S.__aiOut then S.__aiOut(outText, scope) else addMessageToFeed("System::" .. BRAND_TITLE, outText, nil, false, game.JobId, scope) end
     end
 
     local function pulseTool(q, scope)
@@ -7510,16 +7512,22 @@ pcall(function()
         return nil
     end
 
-    local function listAgents(scope)
+    local function listAgents(scope, localOnly, askerName)
         local lines = { "Your AI team — type any handle followed by your request:" }
         table.insert(lines, "@ai General • @nova Code • @sage Math/Study • @lingo Translate • @muse Creative • @atlas Research • @pulse Tools (ping, fps, roll, flip, time, pick, 8ball, pass, rps).")
         S.remoteTypers[BRAND_TITLE] = nil
         local hubText = "🤖 AI HUB  ·  " .. table.concat(lines, "  ")
-        if S.__aiOut then S.__aiOut(hubText, scope) else addMessageToFeed("System::" .. BRAND_TITLE, hubText, nil, false, game.JobId, scope) end
+        if localOnly then
+            addMessageToFeed("System::" .. BRAND_TITLE, hubText, (scope == "dm") and askerName or nil, false, game.JobId, scope)
+        elseif S.__aiOut then S.__aiOut(hubText, scope) else addMessageToFeed("System::" .. BRAND_TITLE, hubText, nil, false, game.JobId, scope) end
     end
 
-    local function handle(rawQuery)
-        local scope = (S.chatMode == "rank" or S.chatMode == "extra") and "global" or S.chatMode
+    local function handle(rawQuery, localOnly, scopeOv, askerName)
+        local scope = scopeOv or ((S.chatMode == "rank" or S.chatMode == "extra") and "global" or S.chatMode)
+        local sayBase = say
+        local function say(k, t, sc3) return sayBase(k, t, sc3, localOnly, askerName) end
+        local listBase = listAgents
+        local function listAgents(sc3) return listBase(sc3, localOnly, askerName) end
         local key, rest = rawQuery:match("^[@/](%a+)%s*(.*)$")
         if not key then key = "ai"; rest = rawQuery end
         key = key:lower()
@@ -13739,7 +13747,19 @@ pcall(function()
     local prevHook = checkAndTriggerDynamicIslandPacket
     checkAndTriggerDynamicIslandPacket = function(msgStr, rawUserField, isReplay)
         if type(msgStr) == "string" then
-            if msgStr:sub(1, 11) == "__TYPING__:" then
+            if msgStr == "__TYPING__" then
+                -- legacy client (no scope info): show only where that user last wrote
+                if not isReplay then
+                    local nm = tostring(rawUserField or ""):match("^(.-)::") or tostring(rawUserField or "")
+                    local disp = tostring(rawUserField or ""):match("^.-::(.*)$") or nm
+                    local low = nm:lower()
+                    local ls = S.__lastScopeOf and S.__lastScopeOf[low]
+                    if low ~= me and low ~= "system" and ls and (tick() - ls.t) < 180 then
+                        TS[disp] = { scope = ls.scope, extra = (ls.scope == "server") and tostring(game.JobId) or me, from = low, exp = tick() + 3.2 }
+                    end
+                end
+                return true
+            elseif msgStr:sub(1, 11) == "__TYPING__:" then
                 if not isReplay then
                     local nm = tostring(rawUserField or ""):match("^(.-)::") or tostring(rawUserField or "")
                     local disp = tostring(rawUserField or ""):match("^.-::(.*)$") or nm
@@ -13777,7 +13797,7 @@ pcall(function()
     end
 
     -- 3) Smart Clear: keep each chat short, remove the oldest cards gently -----------
-    local CAP = { global = 30, server = 30, dm = 40 }
+    local CAP = { global = 15, server = 15, dm = 15 }
     S.__smartCap = CAP
     task.spawn(function()
         while _G.TXR_IsPolling and UI.gui and UI.gui.Parent do
@@ -13801,12 +13821,12 @@ pcall(function()
                 local removed = 0
                 for scope, list in pairs(per) do
                     local cap = CAP[scope] or 30
-                    if fps < 30 then cap = math.max(20, cap - 10) end
+                    if fps < 30 then cap = math.max(10, cap - 5) end
                     local extra = #list - cap
                     if extra > 0 then
                         local visibleScope = (scope == S.chatMode) or ((S.chatMode == "rank" or S.chatMode == "extra") and scope == "global")
                         if (not visibleScope) or atBottom then
-                            local n = math.min(extra, (extra > 12) and 6 or 2)
+                            local n = math.min(extra, (extra > 6) and 4 or 1)
                             for i = 1, n do
                                 local c = list[i]
                                 if c and c.Parent then c:Destroy(); removed = removed + 1 end
@@ -13824,4 +13844,40 @@ pcall(function()
             end)
         end
     end)
+end)
+
+pcall(function()
+    local me = lp.Name:lower()
+    local startClock = os.clock()
+    S.__lastScopeOf = S.__lastScopeOf or {}
+    local prevAdd = addMessageToFeed
+    addMessageToFeed = function(rawUserName, msg, privateUserTarget, isPrivateSender, msgJobId, scopeType, ...)
+        pcall(function()
+            if type(rawUserName) == "string" and type(msg) == "string" then
+                local nm = rawUserName:match("^(.-)::") or rawUserName
+                local who = nm:lower()
+                if who ~= "system" then
+                    local sc2 = privateUserTarget and "dm" or (scopeType or "global")
+                    S.__lastScopeOf[who] = { scope = sc2, t = tick() }
+                    -- viewers answer @ai for askers who run an OLD script (they cannot broadcast replies)
+                    if who ~= me and (S.__txFreshUser == who) and (os.clock() - (S.__txFreshAt or 0)) < 0.5
+                        and (os.clock() - startClock) > 8 and not S.isInitialSync and S.__aiHandle
+                        and not (S.GC and S.GC.presence and S.GC.presence[who]) then
+                        local body = msg:gsub("^%[REP:[^%]]*%]%s*", "")
+                        local key = body:lower():match("^[@/](%a+)")
+                        if key and (key == "ai" or key == "agents" or (S.__aiAgents and S.__aiAgents[key]))
+                            and (sc2 ~= "server" or tostring(msgJobId or "") == tostring(game.JobId)) then
+                            S.__aiAnswered = S.__aiAnswered or {}
+                            local k2 = who .. "|" .. body
+                            if not S.__aiAnswered[k2] or (tick() - S.__aiAnswered[k2]) > 5 then
+                                S.__aiAnswered[k2] = tick()
+                                task.delay(0.4, function() pcall(S.__aiHandle, body, true, sc2, nm) end)
+                            end
+                        end
+                    end
+                end
+            end
+        end)
+        return prevAdd(rawUserName, msg, privateUserTarget, isPrivateSender, msgJobId, scopeType, ...)
+    end
 end)
