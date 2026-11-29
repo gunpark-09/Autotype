@@ -11226,7 +11226,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V22 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V23 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -14911,23 +14911,82 @@ pcall(function()
         end
         return nil
     end
+    -- race: direct + 2 public relays (relays only start if direct is slow/blocked); first valid answer wins
+    local PROXIES = {
+        function(u) return "https://api.allorigins.win/raw?url=" .. Svc.Http:UrlEncode(u) end,
+        function(u) return "https://corsproxy.io/?" .. Svc.Http:UrlEncode(u) end,
+    }
+    local function raceGet(url, timeout, valid)
+        local result, finished = nil, 0
+        local total = 1 + #PROXIES
+        local function try(u, delay)
+            task.spawn(function()
+                if delay > 0 then task.wait(delay) end
+                if not result and alive() then
+                    local res = req({ Url = u, Method = "GET", Headers = { ["User-Agent"] = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36" } }, timeout)
+                    local body = res and res.Body
+                    local code = res and (res.StatusCode or res.Status)
+                    if body and #body > 0 and (code == 200 or code == nil) and (not valid or valid(body)) then
+                        if not result then result = body end
+                    elseif res then M.lastErr = "HTTP " .. tostring(code)
+                    else M.lastErr = "no reply" end
+                end
+                finished = finished + 1
+            end)
+        end
+        try(PX(url), 0)
+        for i, f in ipairs(PROXIES) do try(f(url), 1.2 * i) end
+        local t0 = tick()
+        while not result and finished < total and tick() - t0 < timeout + 4 do task.wait(0.03) end
+        return result
+    end
+    local function jsonOk(b) return b:match("^%s*[%{%[]") ~= nil end
+    local NETC = FOLDER .. "/net_cache_v1.json"
+    local disk, diskDirty = {}, false
+    pcall(function()
+        if S.isF(NETC) then local d = Svc.Http:JSONDecode(S.readF(NETC)); if type(d) == "table" then disk = d end end
+    end)
+    local function diskSave()
+        if not diskDirty then return end
+        diskDirty = false
+        pcall(function()
+            local keys = {}
+            for k in pairs(disk) do table.insert(keys, k) end
+            if #keys > 90 then
+                table.sort(keys, function(x, y) return (disk[x].t or 0) > (disk[y].t or 0) end)
+                for i = 91, #keys do disk[keys[i]] = nil end
+            end
+            S.writeF(NETC, Svc.Http:JSONEncode(disk))
+        end)
+    end
     local function jget(url)
         local c = cache[url]
         if c and tick() - c.t < 900 then return c.d end
-        for attempt = 1, 3 do
-            local b = get(url)
-            if not b then return nil end
-            local ok, d = pcall(function() return Svc.Http:JSONDecode(b) end)
-            if ok and type(d) == "table" then
-                if d.error and attempt < 3 then   -- Deezer quota: wait for the window to reset
-                    task.wait(1.3)
-                else
-                    if not d.error then cache[url] = { t = tick(), d = d } end
-                    return d
+        local dc = disk[url]
+        if dc and dc.b and os.time() - (dc.t or 0) < 43200 then   -- fresh on disk: instant, no network
+            local ok, d = pcall(function() return Svc.Http:JSONDecode(dc.b) end)
+            if ok and type(d) == "table" then cache[url] = { t = tick(), d = d }; return d end
+        end
+        for attempt = 1, 2 do
+            local b = raceGet(url, 9, jsonOk)
+            if b then
+                local ok, d = pcall(function() return Svc.Http:JSONDecode(b) end)
+                if ok and type(d) == "table" then
+                    if d.error and attempt < 2 then
+                        task.wait(1.3)   -- Deezer quota window
+                    else
+                        if not d.error then
+                            cache[url] = { t = tick(), d = d }
+                            if #b < 150000 then disk[url] = { t = os.time(), b = b }; diskDirty = true; task.delay(4, diskSave) end
+                        end
+                        return d
+                    end
                 end
-            else
-                return nil
             end
+        end
+        if dc and dc.b then   -- network failed: an old answer is better than nothing
+            local ok, d = pcall(function() return Svc.Http:JSONDecode(dc.b) end)
+            if ok and type(d) == "table" then return d end
         end
         return nil
     end
@@ -15039,17 +15098,8 @@ pcall(function()
     end
     local function searchAll(q, cb)
         local res, done = { {}, {}, {} }, 0
-        local fns = { sAudius, sJamendo, sDeezer }
-        for i, fn in ipairs(fns) do
-            task.spawn(function()
-                local ok, r = pcall(fn, q)
-                res[i] = ok and r or {}
-                done = done + 1
-            end)
-        end
-        task.spawn(function()
-            local t0 = tick()
-            while done < 3 and tick() - t0 < 12 do task.wait(0.05) end
+        local fns = { sDeezer, sAudius, sJamendo }
+        local function merge()
             local merged, seen = {}, {}
             for n = 1, 15 do
                 for i = 1, 3 do
@@ -15060,13 +15110,27 @@ pcall(function()
                     end
                 end
             end
-            if #merged == 0 and not (q == "__retry__") then
-                task.wait(1.2)
+            return merged
+        end
+        for i, fn in ipairs(fns) do
+            task.spawn(function()
+                local ok, r = pcall(fn, q)
+                res[i] = ok and r or {}
+                done = done + 1
+                if #res[i] > 0 and done < 3 then cb(merge(), false) end   -- show what we already have right away
+            end)
+        end
+        task.spawn(function()
+            local t0 = tick()
+            while done < 3 and tick() - t0 < 14 do task.wait(0.05) end
+            local merged = merge()
+            if #merged == 0 then
+                task.wait(1.0)
                 local again = {}
-                for i, fn in ipairs(fns) do local ok, r = pcall(fn, q); if ok and r then for _, t in ipairs(r) do table.insert(again, t) end end end
+                for _, fn in ipairs(fns) do local ok, r = pcall(fn, q); if ok and r then for _, t in ipairs(r) do table.insert(again, t) end end end
                 merged = again
             end
-            cb(merged)
+            cb(merged, true)
         end)
     end
 
@@ -15470,9 +15534,15 @@ pcall(function()
             if not LIB.ids[e.id] then LIB.ids[e.id] = true; table.insert(LIB.list, e) end
         end
     end
+
+    local function E(id, n, a, d) return { id = id, n = n, a = a, d = d } end
+    local SEED1 = { E("168208965", "Whatcha Say", "Jason Derulo"), E("138855854", "Get Hyper", "Droideka"), E("146237847", "Trumpets", "Jason Derulo"), E("1626996526", "Windows XP", "DJ Titon"), E("1665926924", "God's Plan", "Drake"), E("136209425", "Stronger", "Kanye West"), E("1843436418", "Running", "Tom Hillock"), E("1846368080", "Stadium Rave", "Spongebob Squarepants"), E("142376088", "Raining Tacos", "Parry Gripp"), E("139235100", "Black And Yellow", "Wiz Khalifa"), E("291895335", "Moves Like Jagger", "Maroon 5"), E("170103636", "Jenny", "Studio Killers"), E("1837021402", "Deja Vu", "Dylan R Berry"), E("1844397736", "Wooden Bear", "Gil Flat"), E("628874064", "May We All", "Florida Georgia Line"), E("131603357", "Intergalactic", "Beastie Boys"), E("1837015626", "Tokyo Drift", "Fumitake Igarashi"), E("138134680", "Let's Get It Started", "The Black Eyed Peas"), E("139222895", "Ooh Kill Em", "Meek Mill"), E("1000123073", "Money, Money, Money", "Meryl Streep"), E("1837485466", "I'm Tickled Pink", "Jack Shaindlin"), E("1841343148", "A Christmas Fantasy", "Ron Goodwin"), E("150269919", "I Shot The Sheriff", "The Wailers"), E("433473612", "Flash Bang", "Fukkit"), E("477304028", "Mainstreet", "Bob Seger") }
+    local SEED2 = { E("1837014514", "Everything", "Christopher Michael Walters", "3:40"), E("1842155223", "Kinderszenen: Traumerei", "Vaclav Neumann", "3:05"), E("1845938478", "Mongolian Throat Singing No. 12", "Erdem Baatar", "0:21"), E("148848475", "Sorry Sorry", "Super Junior", "0:03"), E("1841636346", "Angel", "Jon Secada", "2:50"), E("1840414827", "You Must Be An Angel", "Richard Myhill", "0:35"), E("1840821490", "Big Not Blues", "Bert Weedon", "1:03"), E("147370160", "The Generation", "Bingo Players", "0:05"), E("1835337424", "Insane Patients", "Aardvark", "0:23"), E("1835383046", "Hurt", "Nine Inch Nails", "2:21"), E("1836797744", "Golden Swagger", "BUNDESWEHR EXCLUSIVE", "0:09"), E("1841592252", "Ghostly Night", "Magnum Opus", "2:19"), E("1843379539", "Darkside", "Francois Rousselot", "1:03"), E("1846820957", "We Wish You A Merry Christmas", "Otto Sieben", "0:32"), E("1845939536", "Low Throat Singing No. 1", "Erdem Baatar", "1:12"), E("1835719190", "All I Want", "Alexandra Porat", "2:44"), E("1837006787", "You Ain't Hot Enough", "Akeem Dixon", "2:44"), E("1836795190", "Young Forever", "Louise Dowd", "3:29"), E("1837251940", "Te Quiero", "Sr Ortegon", "0:60"), E("1842658587", "Megamix", "DJ Antoine", "0:33"), E("1843403987", "Happy Song", "Nicolas Boscovic", "0:59"), E("1844280917", "Goodbye Brother", "Ramin Djawadi", "2:26"), E("1845491707", "Hold Me Forever", "Andrea Litkei", "0:30"), E("1838880936", "She Wolf (Falling to Pieces)", "David Guetta feat. Sia", "1:46"), E("1840511219", "Funky Fanfare", "Keith Mansfield", "2:30") }
+    if not LIB.pages[1] then LIB.pages[1] = SEED1; mergeEntries(SEED1) end
+    if not LIB.pages[2] then LIB.pages[2] = SEED2; mergeEntries(SEED2) end
     local function getPage(n)
         if LIB.pages[n] then return LIB.pages[n] end
-        local html = get("https://robloxden.com/music-codes" .. (n > 1 and ("/" .. n) or ""))
+        local html = raceGet("https://robloxden.com/music-codes" .. (n > 1 and ("/" .. n) or ""), 12, function(b) return b:find("roblox%.com/library/") ~= nil end)
         if not html then return nil end
         local es = parseEntries(html)
         if #es > 0 then LIB.pages[n] = es; mergeEntries(es) end
@@ -15700,18 +15770,31 @@ pcall(function()
             end
             if byArtist then addDz(jget("https://api.deezer.com/search?q=" .. enc('artist:"' .. name .. '"') .. "&limit=40")) end
             if #out < 10 then addDz(jget("https://api.deezer.com/search?q=" .. enc(query or name) .. "&limit=40")) end
+            if M.ind.active ~= name then return end
+            M.ind.results = out
+            if #out > 0 then
+                if M.view == "ind" then renderInd() end
+                prefetch(out)
+            end
+            local base = #out
+            local extra = {}
             local res = { {}, {} }
             local done = 0
             task.spawn(function() res[1] = sAudius(query or name); done = done + 1 end)
             task.spawn(function() res[2] = sJamendo(query or name); done = done + 1 end)
             local t0 = tick()
-            while done < 2 and tick() - t0 < 6 do task.wait(0.05) end
-            for _, grp in ipairs(res) do for _, t in ipairs(grp) do table.insert(out, t) end end
+            while done < 2 and tick() - t0 < 8 do task.wait(0.05) end
+            for _, grp in ipairs(res) do for _, t in ipairs(grp) do table.insert(out, t); table.insert(extra, t) end end
             if M.ind.active == name then
-                M.ind.results = out
                 M.ind.loading = false
-                if M.view == "ind" then renderInd() end
-                prefetch(out)
+                if M.view == "ind" then
+                    if base == 0 then renderInd()
+                    else
+                        for k, t in ipairs(extra) do
+                            trackRow(t, 10 + base + k, function() M.setQueue(M.ind.results, base + k) end, true)
+                        end
+                    end
+                end
             end
         end)
     end
@@ -15728,6 +15811,18 @@ pcall(function()
         for _, n in ipairs(names or {}) do mkChip(n, nil) end
         for _, qq in ipairs(queries or {}) do mkChip(qq[1], qq[2]) end
     end
+    task.delay(25, function()
+        if not canUse() then return end
+        local warm = {}
+        for i = 1, 6 do table.insert(warm, INDIAN[i]) end
+        for i = 1, 3 do table.insert(warm, INTL[i]) end
+        for _, n in ipairs(warm) do
+            if not alive() then return end
+            while M.buffering and alive() do task.wait(0.5) end
+            pcall(jget, "https://api.deezer.com/search?q=" .. enc('artist:"' .. n .. '"') .. "&limit=40")
+            task.wait(1.5)
+        end
+    end)
     function renderInd()
         clearList()
         chipGroup("🇮🇳  INDIAN ARTISTS", INDIAN, 0, true, nil)
@@ -15739,7 +15834,7 @@ pcall(function()
                 trackRow(tr, 10 + i, function() M.setQueue(M.ind.results, i) end, true)
             end
             if #M.ind.results == 0 then
-                mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, LayoutOrder = 8, Text = M.ind.loading and "Loading..." or ("No songs came back (API busy or blocked). Tap the chip again.  audius: " .. tostring(M.diag.au) .. " | jamendo: " .. tostring(M.diag.jm) .. " | deezer: " .. tostring(M.diag.dz)), TextColor3 = rgb(150, 155, 165), Font = Enum.Font.GothamMedium, TextSize = 10, TextWrapped = true, ZIndex = 282 })
+                mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, LayoutOrder = 8, Text = M.ind.loading and "Loading..." or ("No songs came back (API busy or blocked). Tap the chip again.  audius: " .. tostring(M.diag.au) .. " | jamendo: " .. tostring(M.diag.jm) .. " | deezer: " .. tostring(M.diag.dz) .. "  [" .. tostring(M.lastErr) .. "]"), TextColor3 = rgb(150, 155, 165), Font = Enum.Font.GothamMedium, TextSize = 10, TextWrapped = true, ZIndex = 282 })
             end
         end
     end
@@ -15863,11 +15958,14 @@ pcall(function()
             return
         end
         note("Searching...")
+        M.searchTok = (M.searchTok or 0) + 1
+        local mySearch = M.searchTok
         searchAll(q, function(res)
+            if mySearch ~= M.searchTok then return end
             M.results = res
             if M.view == "search" then
                 if #res == 0 then
-                    note("No results.  (audius: " .. tostring(M.diag.au) .. " | jamendo: " .. tostring(M.diag.jm) .. " | deezer: " .. tostring(M.diag.dz) .. ")\nCheck your executor's HTTP access, or paste a direct mp3 link.")
+                    note("No results.  (audius: " .. tostring(M.diag.au) .. " | jamendo: " .. tostring(M.diag.jm) .. " | deezer: " .. tostring(M.diag.dz) .. ")  [" .. tostring(M.lastErr) .. "]\nCheck your executor's HTTP access, or paste a direct mp3 link.")
                 else
                     renderResults()
                     prefetch(res)   -- warm the cache so tapping a song is instant
