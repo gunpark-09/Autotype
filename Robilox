@@ -11226,7 +11226,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V12 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V15 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -14185,6 +14185,8 @@ pcall(function()
     S.__reactors = S.__reactors or {}   -- canon -> emoji -> low -> disp
     S.__myReacts = S.__myReacts or {}   -- msgId|emoji -> true
     S.__txLongPress = 0
+    S.__foreign = S.__foreign or {}
+    S.__strips = S.__strips or {}
 
     local function canonOf(msgId)
         local i = S.__canonByKey and S.__canonByKey[msgId]
@@ -14235,8 +14237,9 @@ pcall(function()
                 if d:IsA("TextButton") and d.Name:sub(1, 6) == "React_" then
                     local emoji = d.Name:sub(7)
                     local n = #reactorList(canon, emoji)
-                    local want = emoji .. ((n > 1) and (" " .. n) or "")
+                    local want = emoji .. ((n > 1) and (' <font size="12" color="rgb(200,215,245)">' .. n .. "</font>") or "")
                     if d.Text ~= want then
+                        d.RichText = true
                         d.Text = want
                         if n > 1 then shine(d) end
                     end
@@ -14275,11 +14278,11 @@ pcall(function()
             local rel = (btn.AbsolutePosition - mf.AbsolutePosition) / k
             local x = math.clamp(rel.X - 10, 8, mf.Size.X.Offset - w - 8)
             local y = math.clamp(rel.Y - h - 6, 40, mf.Size.Y.Offset - h - 8)
-            local panel = mk("Frame", mf, { Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(x, y), BackgroundColor3 = rgb(13, 19, 31), BackgroundTransparency = 1, ZIndex = 485, Corner = UDim.new(0, 14), Stroke = { Thickness = 1.3, Color = Colors.Primary, Transparency = 0.25 } })
+            local panel = mk("Frame", mf, { Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(x, y), BackgroundColor3 = rgb(40, 56, 86), BackgroundTransparency = 1, ZIndex = 485, Corner = UDim.new(0, 14), Stroke = { Thickness = 1.1, Color = rgb(255, 255, 255), Transparency = 0.5 } })
             S.__whoPanel = panel
             local scl = mk("UIScale", panel, { Scale = 0.55 })
             Svc.Tween:Create(scl, TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-            Svc.Tween:Create(panel, TweenInfo.new(0.2), { BackgroundTransparency = 0.03 }):Play()
+            Svc.Tween:Create(panel, TweenInfo.new(0.2), { BackgroundTransparency = 0.3 }):Play()
             local head = mk("TextLabel", panel, { Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(12, 6), BackgroundTransparency = 1, Text = emoji .. "  " .. sc("Reacted by") .. "  •  " .. #list, TextColor3 = Colors.Text, Font = Enum.Font.GothamBlack, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 486 })
             for i = 1, shown do
                 local it = list[i]
@@ -14315,33 +14318,234 @@ pcall(function()
         end
     end)
 
-    -- ---------- hook every reaction pill (style + long press) ----------
+
+    -- ---------- seamless restore (no shrink / no flicker) ----------
+    local function fixScales(pill)
+        pcall(function()
+            if not pill then return end
+            local s1 = pill:FindFirstChildOfClass("UIScale"); if s1 then s1:Destroy() end
+            mk("UIScale", pill, { Scale = 1 })
+            local c = pill.Parent
+            local cs = c and c:FindFirstChildOfClass("UIScale")
+            if cs then cs:Destroy(); mk("UIScale", c, { Scale = 1 }) end
+        end)
+    end
+    local function swapRestore(msgId, emoji)
+        pcall(function()
+            local card = S.cardWrapperById[msgId]
+            local orig = card and card:FindFirstChild("React_" .. emoji, true)
+            local rk = tostring(msgId) .. "_" .. tostring(emoji)
+            if not orig then
+                S.removedReactionState[rk] = nil
+                local hk0 = S.cardReactionHooks[msgId]
+                if hk0 then pcall(hk0, emoji, false) end
+                task.defer(function() local np = card and card:FindFirstChild("React_" .. emoji, true); fixScales(np) end)
+                return
+            end
+            local order, cont = orig.LayoutOrder, orig.Parent
+            orig:SetAttribute("TXRSwap", true)
+            local s0 = orig:FindFirstChildOfClass("UIScale"); if s0 then s0:Destroy() end
+            local clone = orig:Clone()
+            clone.Name = "TXRClone"; clone.Visible = true
+            for _, ch in ipairs(clone:GetChildren()) do if ch:IsA("UIScale") then ch:Destroy() end end
+            clone.Parent = cont
+            orig.Name = "TXRGone"; orig.Visible = false
+            task.delay(0.25, function()
+                S.removedReactionState[rk] = nil
+                local hk = S.cardReactionHooks[msgId]
+                if hk then pcall(hk, emoji, false) end
+                local np = card and card:FindFirstChild("React_" .. emoji, true)
+                if np then np.LayoutOrder = order; fixScales(np) end
+                if clone then clone:Destroy() end
+            end)
+        end)
+    end
+
+    -- ---------- strip: max 3 pills + "+N" chip, smooth drag to see the rest ----------
+    local function pillsOf(cont)
+        local out = {}
+        for _, c in ipairs(cont:GetChildren()) do
+            if c:IsA("TextButton") and c.Visible and (c.Name:sub(1, 6) == "React_" or c.Name == "TXRClone") then table.insert(out, c) end
+        end
+        table.sort(out, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
+        return out
+    end
+    local function stripState(cont)
+        local st = S.__strips[cont]
+        if not st then st = { pos = 0, target = 0, max = 0, view = 0, run = false, over = false, widths = {} }; S.__strips[cont] = st end
+        return st
+    end
+    local function applyStrip(cont)
+        local st = stripState(cont)
+        local pad = cont:FindFirstChildOfClass("UIPadding")
+        if pad then pad.PaddingLeft = UDim.new(0, 8 - st.pos) end
+        local holder = cont.Parent
+        local chip = holder and holder:FindFirstChild("TXRMore")
+        if chip then
+            local hid, x = 0, 0
+            for i, w in ipairs(st.widths) do
+                x = x + w + ((i > 1) and 4 or 0)
+                if x > st.pos + st.view + 1 then hid = hid + 1 end
+            end
+            local lbl = chip:FindFirstChild("L")
+            if lbl then lbl.Text = (hid > 0) and ("+" .. hid) or "<" end
+        end
+    end
+    local function runStrip(cont)
+        local st = stripState(cont)
+        if st.run then return end
+        st.run = true
+        task.spawn(function()
+            while cont.Parent and math.abs(st.target - st.pos) > 0.25 do
+                st.pos = st.pos + (st.target - st.pos) * 0.2
+                applyStrip(cont)
+                task.wait()
+            end
+            st.pos = st.target
+            applyStrip(cont)
+            st.run = false
+        end)
+    end
+    local function reflow(cont)
+        pcall(function()
+            if not cont or not cont.Parent then return end
+            local st = stripState(cont)
+            local holder = cont.Parent
+            local chip = holder:FindFirstChild("TXRMore")
+            local pills = pillsOf(cont)
+            local n = #pills
+            st.widths = {}
+            for i, p in ipairs(pills) do st.widths[i] = math.max(20, (p.TextBounds.X or 14) + 8) end
+            if n <= 3 then
+                local tw = 16
+                for i, w in ipairs(st.widths) do tw = tw + w + ((i > 1) and 4 or 0) end
+                cont.AutomaticSize = Enum.AutomaticSize.None
+                cont.Size = UDim2.fromOffset(tw, 24)
+                holder.AutomaticSize = Enum.AutomaticSize.None
+                holder.Size = UDim2.fromOffset(tw, 24)
+                cont.ClipsDescendants = false
+                st.over = false; st.pos = 0; st.target = 0; st.max = 0
+                if chip then chip.Visible = false end
+                local pad = cont:FindFirstChildOfClass("UIPadding"); if pad then pad.PaddingLeft = UDim.new(0, 8) end
+                return
+            end
+            local view = st.widths[1] + st.widths[2] + st.widths[3] + 8
+            local total = -4
+            for _, w in ipairs(st.widths) do total = total + w + 4 end
+            st.view = view
+            st.max = math.max(0, total - view)
+            st.over = true
+            cont.AutomaticSize = Enum.AutomaticSize.None
+            cont.Size = UDim2.fromOffset(8 + view + 4 + 28, 24)
+            holder.AutomaticSize = Enum.AutomaticSize.None
+            holder.Size = UDim2.fromOffset(8 + view + 4 + 28, 24)
+            cont.ClipsDescendants = true
+            if not chip then
+                chip = mk("ImageButton", holder, { Name = "TXRMore", Size = UDim2.fromOffset(28, 24), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Colors.Purple, BackgroundTransparency = 0.02, AutoButtonColor = false, ZIndex = 70, Corner = UDim.new(1, 0) })
+                mk("UIGradient", chip, { Color = ColorSequence.new(Colors.Primary, Colors.Purple), Rotation = 20 })
+                mk("TextLabel", chip, { Name = "L", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "+1", TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBlack, TextSize = 10, ZIndex = 71 })
+                chip.MouseButton1Click:Connect(function()
+                    local s2 = stripState(cont)
+                    S.__txLongPress = os.clock()
+                    s2.target = (s2.pos >= s2.max - 1) and 0 or math.min(s2.max, s2.pos + s2.view * 0.75)
+                    runStrip(cont)
+                end)
+            end
+            chip.Visible = true
+            chip.Position = UDim2.new(0, 8 + view + 4, 0.5, 0)
+            st.target = math.clamp(st.target, 0, st.max); st.pos = math.clamp(st.pos, 0, st.max)
+            applyStrip(cont)
+        end)
+    end
+    local dragState
+    Svc.UIS.InputBegan:Connect(function(input)
+        if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        for cont, st in pairs(S.__strips) do
+            if st.over and cont.Parent and cont.Visible then
+                local ps, pz, p = cont.AbsolutePosition, cont.AbsoluteSize, input.Position
+                if p.X >= ps.X and p.X <= ps.X + pz.X and p.Y >= ps.Y - 4 and p.Y <= ps.Y + pz.Y + 4 then
+                    dragState = { cont = cont, x0 = p.X, s0 = st.target, moved = false, k = math.max(0.1, pz.Y / 24), t0 = os.clock(), lastX = p.X, lastT = os.clock(), v = 0 }
+                    return
+                end
+            end
+        end
+    end)
+    Svc.UIS.InputChanged:Connect(function(input)
+        local d = dragState
+        if not d then return end
+        if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        local st = stripState(d.cont)
+        local dx = input.Position.X - d.x0
+        if not d.moved and math.abs(dx) > 5 then d.moved = true; S.__txDragging = true end
+        if d.moved then
+            local now = os.clock()
+            local dt = math.max(0.001, now - d.lastT)
+            d.v = 0.6 * d.v + 0.4 * ((input.Position.X - d.lastX) / dt)
+            d.lastX, d.lastT = input.Position.X, now
+            st.target = math.clamp(d.s0 - dx / d.k, -14, st.max + 14)
+            S.__txLongPress = os.clock()
+            runStrip(d.cont)
+        end
+    end)
+    Svc.UIS.InputEnded:Connect(function(input)
+        local d = dragState
+        if not d then return end
+        if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        dragState = nil
+        if d.moved then
+            local st = stripState(d.cont)
+            st.target = math.clamp(st.target - (d.v / d.k) * 0.18, 0, st.max)
+            S.__txLongPress = os.clock()
+            runStrip(d.cont)
+            task.delay(0.15, function() S.__txDragging = false end)
+        end
+    end)
+
+    -- ---------- hook every reaction pill (style + long press + bookkeeping) ----------
+    local orderCounter = 0
     local function hookBtn(btn)
         if btn:GetAttribute("TXRHooked") then return end
         btn:SetAttribute("TXRHooked", true)
+        local emoji = btn.Name:sub(7)
         pcall(function()
             btn.AutomaticSize = Enum.AutomaticSize.X
             btn.Size = UDim2.fromOffset(0, 20)
             btn.ClipsDescendants = true
+            btn.TextColor3 = Colors.Text
+            btn.RichText = true
+            if btn.LayoutOrder == 0 then orderCounter = orderCounter + 1; btn.LayoutOrder = orderCounter end
             mk("UIPadding", btn, { PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 3) })
             local cont = btn.Parent
             if cont and not cont:GetAttribute("TXRStyled") then
                 cont:SetAttribute("TXRStyled", true)
                 mk("UIGradient", cont, { Color = ColorSequence.new(rgb(255, 255, 255), rgb(168, 180, 215)), Rotation = 90 })
                 local st = cont:FindFirstChildOfClass("UIStroke")
-                if st then st.Color = Colors.Purple; st.Transparency = 0.2; st.Thickness = 1.3 end
+                cont.BackgroundColor3 = rgb(130, 160, 210); cont.BackgroundTransparency = 0.62
+                if st then st.Color = rgb(255, 255, 255); st.Transparency = 0.5; st.Thickness = 1 end
+                -- holder so the "+N" chip can sit next to the strip without joining its layout
+                local holder = mk("Frame", cont.Parent, { Name = "TXRHolder", BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 24), AnchorPoint = cont.AnchorPoint, Position = cont.Position, ZIndex = cont.ZIndex })
+                cont.AnchorPoint = Vector2.new(0, 0); cont.Position = UDim2.fromOffset(0, 0)
+                cont.Parent = holder
+                cont.ChildAdded:Connect(function() task.delay(0.05, reflow, cont); task.delay(0.35, reflow, cont) end)
+                cont.ChildRemoved:Connect(function() task.delay(0.05, reflow, cont) end)
             end
             shine(btn)
+        end)
+        -- bookkeeping: pill created by someone else (not by me) => foreign
+        local card = cardOfDesc(btn)
+        local key = card and keyOfCard(card)
+        local mkey = key and (tostring(key) .. "|" .. emoji)
+        if mkey and not S.__myReacts[mkey] then S.__foreign[mkey] = true end
+        btn.Destroying:Connect(function()
+            if mkey and not btn:GetAttribute("TXRSwap") then S.__foreign[mkey] = nil end
         end)
         local downId = 0
         btn.MouseButton1Down:Connect(function()
             downId = downId + 1
             local my = downId
             task.delay(0.42, function()
-                if downId == my and btn.Parent then
+                if downId == my and btn.Parent and not S.__txDragging then
                     S.__txLongPress = os.clock()
-                    pcall(function() btn.Interactable = false end)
-                    task.delay(0.4, function() if btn.Parent then pcall(function() btn.Interactable = true end) end end)
                     showWho(btn)
                 end
             end)
@@ -14350,9 +14554,8 @@ pcall(function()
         btn.MouseButton1Up:Connect(cancel)
         btn.MouseLeave:Connect(cancel)
         task.defer(function()
-            local card = cardOfDesc(btn)
-            local key = card and keyOfCard(card)
             if key then refreshCard(card, canonOf(key)) end
+            if btn.Parent then task.delay(0.05, reflow, btn.Parent) end
         end)
     end
     UI.gui.DescendantAdded:Connect(function(inst)
@@ -14362,34 +14565,38 @@ pcall(function()
         if d:IsA("TextButton") and d.Name:sub(1, 6) == "React_" then hookBtn(d) end
     end
 
-    -- ---------- ownership: you can only remove YOUR reaction; clicking someone else's = join it ----------
+    -- ---------- ownership: others' reactions can never be removed by you ----------
     local prevBR = broadcastReactionPacket
     broadcastReactionPacket = function(msgId, emojiStr, isRemoving)
         local mkey = tostring(msgId) .. "|" .. tostring(emojiStr)
         local canon = canonOf(msgId)
         local function refresh()
-            task.delay(0.06, function() refreshCard(S.cardWrapperById[msgId], canon) end)
+            task.delay(0.35, function() refreshCard(S.cardWrapperById[msgId], canon) end)
         end
         if isRemoving then
             local mine = S.__myReacts[mkey]
-            local afterLong = (os.clock() - (S.__txLongPress or 0)) < 1.0
-            if (not mine) or afterLong then
-                if (not mine) and not afterLong then
-                    S.__myReacts[mkey] = true
-                    setReactor(canon, emojiStr, me, lp.DisplayName, true)
-                    prevBR(msgId, emojiStr, false)
-                end
-                task.delay(0.34, function()
-                    S.removedReactionState[tostring(msgId) .. "_" .. tostring(emojiStr)] = nil
-                    local hk = S.cardReactionHooks[msgId]
-                    if hk then pcall(hk, emojiStr, false) end
-                    refresh()
-                end)
-                return
+            local recent = (os.clock() - (S.__txLongPress or 0)) < 1.0
+            local others = S.__foreign[mkey] or false
+            if not others and canon and S.__reactors[canon] and S.__reactors[canon][emojiStr] then
+                for low in pairs(S.__reactors[canon][emojiStr]) do if low ~= me then others = true; break end end
             end
-            S.__myReacts[mkey] = nil
-            setReactor(canon, emojiStr, me, lp.DisplayName, false)
-            prevBR(msgId, emojiStr, true)
+            if recent then
+                swapRestore(msgId, emojiStr)               -- long-press / drag: never toggles anything
+            elseif not mine then
+                S.__myReacts[mkey] = true                  -- clicking someone else's reaction = JOIN it
+                setReactor(canon, emojiStr, me, lp.DisplayName, true)
+                prevBR(msgId, emojiStr, false)
+                swapRestore(msgId, emojiStr)
+            elseif others then
+                S.__myReacts[mkey] = nil                   -- leave my own, pill stays for the others
+                setReactor(canon, emojiStr, me, lp.DisplayName, false)
+                prevBR(msgId, emojiStr, true)
+                swapRestore(msgId, emojiStr)
+            else
+                S.__myReacts[mkey] = nil                   -- I was the only one: real removal
+                setReactor(canon, emojiStr, me, lp.DisplayName, false)
+                prevBR(msgId, emojiStr, true)
+            end
             refresh()
             return
         end
@@ -14399,7 +14606,7 @@ pcall(function()
         refresh()
     end
 
-    -- remote reactions: remember WHO reacted (canonical packets carry the sender)
+    -- remote reactions: remember WHO reacted; keep the pill alive while others still hold it
     local function findCardByCanon(cid)
         local au, tx = cid:match("^c~(.-)~(.*)$")
         if not au then return nil end
@@ -14431,9 +14638,173 @@ pcall(function()
                 if nm:lower() ~= me then
                     setReactor(cid, em, nm:lower(), disp, not un)
                     task.delay(0.15, function() refreshCard(findCardByCanon(cid), cid) end)
+                    if un then
+                        task.delay(0.34, function()
+                            local card = findCardByCanon(cid)
+                            local key = card and keyOfCard(card)
+                            if not key then return end
+                            if #reactorList(cid, em) > 0 and not card:FindFirstChild("React_" .. em, true) then
+                                S.removedReactionState[tostring(key) .. "_" .. em] = nil
+                                local hk = S.cardReactionHooks[key]
+                                if hk then pcall(hk, em, false) end
+                                task.defer(function() fixScales(card:FindFirstChild("React_" .. em, true)) end)
+                            end
+                        end)
+                    end
                 end
             end
         end
         return prevHookR2(msgStr, rawUserField, isReplay)
     end
+
+    -- ---------- premium header title ----------
+    pcall(function()
+        local t = UI.headerTitle
+        if not t then return end
+        t.RichText = true
+        t.Text = '<b>T\u{2009}X\u{2009}R</b><font size="10" color="rgb(130,150,185)">  //  </font><font size="12">R\u{2009}E\u{2009}C\u{2009}H\u{2009}A\u{2009}T</font>'
+        t.TextSize = 16
+        t.TextColor3 = Color3.new(1, 1, 1)
+        t.TextStrokeColor3 = Colors.Primary
+        t.TextStrokeTransparency = 0.88
+        local g = mk("UIGradient", t, { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Colors.Primary), ColorSequenceKeypoint.new(0.35, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(0.7, Colors.Purple), ColorSequenceKeypoint.new(1, Colors.Primary) }), Offset = Vector2.new(-0.6, 0) })
+        Svc.Tween:Create(g, TweenInfo.new(3.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Offset = Vector2.new(0.6, 0) }):Play()
+        local ul = mk("Frame", t, { Size = UDim2.new(1, 0, 0, 2), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 1), BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 12, Corner = UDim.new(1, 0) })
+        mk("UIGradient", ul, { Color = ColorSequence.new(Colors.Primary, Colors.Purple), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) }) })
+    end)
+end)
+
+-- =========================================================
+-- 🪟 TXR V13 ENGINES: glass reaction menu, 12-hour clock, follower list trimmed to the real count
+-- =========================================================
+pcall(function()
+    -- ---------- 12-hour clock on every message / inbox time label ----------
+    local function to12(t)
+        local h, m = tostring(t):match("^(%d%d):(%d%d)$")
+        if not h then return nil end
+        h = tonumber(h)
+        if h > 23 then return nil end
+        local ap = (h >= 12) and "PM" or "AM"
+        h = h % 12
+        if h == 0 then h = 12 end
+        return string.format("%d:%s %s", h, m, ap)
+    end
+    local function fixTime(l)
+        pcall(function()
+            if not l:IsA("TextLabel") or l.TextSize > 10.5 then return end
+            local n = to12(l.Text)
+            if n then l.Text = n end
+            if not l:GetAttribute("TXRT") and n then
+                l:SetAttribute("TXRT", true)
+                l:GetPropertyChangedSignal("Text"):Connect(function()
+                    local n2 = to12(l.Text)
+                    if n2 then l.Text = n2 end
+                end)
+            end
+        end)
+    end
+    -- ---------- glass look for the reaction picker + self menu ----------
+    local function glass(inst)
+        pcall(function()
+            if not inst:IsA("Frame") then return end
+            if inst.Parent == UI.mainFrame and inst.ZIndex == 200 then
+                local w, h = inst.Size.X.Offset, inst.Size.Y.Offset
+                if (w == 184 and h == 42) or (w == 160 and h == 68) then
+                    inst.BackgroundColor3 = rgb(255, 255, 255)
+                    inst.BackgroundTransparency = 0.8
+                    local st = inst:FindFirstChildOfClass("UIStroke")
+                    if st then st.Color = rgb(255, 255, 255); st.Transparency = 0.3; st.Thickness = 1.2 end
+                    local hl = inst:FindFirstChild("TXRGlassTop"); if hl then hl:Destroy() end
+                end
+            end
+        end)
+    end
+    UI.gui.DescendantAdded:Connect(function(inst)
+        if inst:IsA("TextLabel") then task.defer(fixTime, inst)
+        elseif inst:IsA("Frame") then task.defer(glass, inst) end
+    end)
+
+    -- ---------- followers: list must always match the count (trim fakes when the number goes down) ----------
+    local prevEF = ensureRealFollowersPopulated
+    ensureRealFollowersPopulated = function(targetLower, desiredCount)
+        pcall(function()
+            if not targetLower or targetLower == "system" then return end
+            local total = math.floor(tonumber(desiredCount) or 0)
+            local map = S.socialGraph.followers[targetLower]
+            if total > 0 and map then
+                local fill = math.min(total, 250)
+                if countMapKeys(map) > fill then
+                    local fol = S.socialGraph.following
+                    local keep, kc = {}, 0
+                    for f in pairs(map) do
+                        if fol[f] and fol[f][targetLower] == "REAL_CLICK" then keep[f] = true; kc = kc + 1 end
+                    end
+                    for _, cand in ipairs(getDeterministicPoolForTarget(targetLower)) do
+                        if kc >= fill then break end
+                        local l = cand.user:lower()
+                        if map[l] and not keep[l] then keep[l] = true; kc = kc + 1 end
+                    end
+                    for f in pairs(map) do
+                        if kc >= fill then break end
+                        if not keep[f] then keep[f] = true; kc = kc + 1 end
+                    end
+                    local drop = {}
+                    for f in pairs(map) do if not keep[f] then table.insert(drop, f) end end
+                    for _, f in ipairs(drop) do
+                        map[f] = nil
+                        if fol[f] then fol[f][targetLower] = nil end
+                    end
+                end
+            end
+        end)
+        return prevEF(targetLower, desiredCount)
+    end
+end)
+
+-- =========================================================
+-- 🖼️ TXR V14 ENGINE: Media Fit — meme / GIF box always matches the picture's real size
+-- =========================================================
+pcall(function()
+    local function fitImg(img)
+        local ok = pcall(function()
+            local cs = img.ContentImageSize
+            if cs.X <= 0 or cs.Y <= 0 then error("wait") end
+            local boxW, boxH = 110, 108
+            local a = cs.X / cs.Y
+            local w, h
+            if a >= boxW / boxH then w = boxW; h = boxW / a else h = boxH; w = boxH * a end
+            w = math.max(24, math.floor(w + 0.5)); h = math.max(24, math.floor(h + 0.5))
+            img.Size = UDim2.fromOffset(w, h)
+            img:SetAttribute("TXRFit", true)
+            local holder = img.Parent
+            if holder then holder.Size = UDim2.new(1, 0, 0, h + 4) end
+            local card = img
+            while card and card.Name ~= "CardSurface" do card = card.Parent end
+            if card and card.Parent then
+                local delta = math.min(boxH - h, 36)
+                if delta > 0 and not card:GetAttribute("TXRShrunk") then
+                    card:SetAttribute("TXRShrunk", true)
+                    card.Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, card.Size.Y.Offset - delta)
+                    card.Parent.Size = UDim2.new(card.Parent.Size.X.Scale, card.Parent.Size.X.Offset, 0, card.Parent.Size.Y.Offset - delta)
+                end
+            end
+        end)
+        return ok
+    end
+    local function consider(inst)
+        if not inst:IsA("ImageLabel") or inst:GetAttribute("TXRFitWatch") then return end
+        local sz = inst.Size
+        if sz.X.Scale ~= 0 or sz.X.Offset ~= 110 or sz.Y.Offset ~= 108 then return end
+        if inst.ScaleType ~= Enum.ScaleType.Fit then return end
+        inst:SetAttribute("TXRFitWatch", true)
+        task.spawn(function()
+            for _ = 1, 60 do
+                if not inst.Parent then return end
+                if inst.Image ~= "" and fitImg(inst) then return end
+                task.wait(0.2)
+            end
+        end)
+    end
+    UI.gui.DescendantAdded:Connect(function(inst) if inst:IsA("ImageLabel") then task.defer(consider, inst) end end)
+    for _, d in ipairs(UI.gui:GetDescendants()) do if d:IsA("ImageLabel") then consider(d) end end
 end)
