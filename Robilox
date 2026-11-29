@@ -11226,7 +11226,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V23 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V24 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -15186,6 +15186,30 @@ pcall(function()
         if refreshNow then refreshNow() end
         if refreshRows then refreshRows() end
         task.spawn(function()
+            if tr.src == "stub" then   -- built-in list entry: find the real stream now (one quick search)
+                setStatus("Finding song...")
+                local found, fin = nil, false
+                local qq = tr.q or (tr.title .. " " .. tr.artist)
+                local function pick(list)
+                    if found then return end
+                    local lt = tr.title:lower():sub(1, 6)
+                    for _, c in ipairs(list or {}) do if c.url and c.url ~= "" and c.title:lower():find(lt, 1, true) then found = c; return end end
+                    if list and list[1] and list[1].url and list[1].url ~= "" then found = list[1] end
+                end
+                searchAll(qq, function(list, final) pick(list); if final then fin = true end end)
+                local t0 = tick()
+                while not found and not fin and tick() - t0 < 14 and my == M.token do task.wait(0.05) end
+                if my ~= M.token then return end
+                if not found then
+                    setStatus("Not found online - skipping")
+                    task.wait(1.0)
+                    if my == M.token and not fromRemote then M.next(true) end
+                    return
+                end
+                for k, v in pairs(found) do tr[k] = v end
+                tr.stubTitle = tr.title
+                if refreshNow then refreshNow() end
+            end
             local function begin(asset, isRbx)
                 pcall(function() snd:Stop() end)
                 snd.SoundId = asset
@@ -15749,12 +15773,87 @@ pcall(function()
     local INDIAN = { "Arijit Singh", "Badshah", "Yo Yo Honey Singh", "Diljit Dosanjh", "AP Dhillon", "Sidhu Moose Wala", "Neha Kakkar", "Atif Aslam", "Shreya Ghoshal", "Divine", "Emiway Bantai", "KR$NA", "Raftaar", "Jubin Nautiyal", "Darshan Raval", "B Praak", "Guru Randhawa", "Sonu Nigam", "Kishore Kumar", "Lata Mangeshkar", "Mohammed Rafi", "A.R. Rahman", "Pritam", "Anirudh Ravichander", "Vishal Mishra", "Karan Aujla", "Prateek Kuhad", "Seedhe Maut", "MC Stan", "Tanishk Bagchi" }
     local INDIAN_Q = { { "Bollywood Hits", "bollywood hits" }, { "Punjabi", "punjabi songs" }, { "Hindi Rap", "hindi rap" }, { "Lofi Hindi", "hindi lofi" }, { "90s Bollywood", "90s bollywood" }, { "Romantic Hindi", "hindi romantic songs" } }
     local INTL = { "The Weeknd", "Drake", "Eminem", "Ed Sheeran", "Taylor Swift", "Post Malone", "Dua Lipa", "Justin Bieber", "Billie Eilish", "Travis Scott", "Kendrick Lamar", "Coldplay", "Imagine Dragons", "Bruno Mars", "Ariana Grande", "Linkin Park", "Juice WRLD", "XXXTentacion", "Alan Walker", "Marshmello", "Rihanna", "Kanye West", "Lil Nas X", "Sia" }
+    -- ===== built-in catalog: lists show instantly (no network); the song is resolved only when you tap it =====
+    local CAT_RAW = {
+        ["Arijit Singh"] = "Tum Hi Ho;Channa Mereya;Kesariya;Apna Bana Le;Raabta;Phir Bhi Tumko Chahunga;Ae Dil Hai Mushkil;Agar Tum Saath Ho;Muskurane Ki Wajah;Hamari Adhuri Kahani;Soch Na Sake;Gerua;Tera Yaar Hoon Main;Humdard;Kalank Title Track",
+        ["Badshah"] = "DJ Waley Babu;Genda Phool;Paagal;Mercy;Kar Gayi Chull;Saturday Saturday;Abhi Toh Party Shuru Hui Hai;Tareefan;Baawla;Jugnu;Garmi;Pani Pani;Players;Wakhra Swag;Cheez Badi",
+        ["Yo Yo Honey Singh"] = "Brown Rang;Blue Eyes;Desi Kalakaar;Love Dose;High Heels;Dope Shope;Angreji Beat;Lungi Dance;Char Bottle Vodka;Millionaire;Gabru;Sunny Sunny;Party All Night;Makhna;Manali Trance",
+        ["Diljit Dosanjh"] = "Lover;G.O.A.T.;Do You Know;Born To Shine;Clash;Proper Patola;Laembadgini;Case;Peg;Patiala Peg;Jatt Da Muqabala;Illegal Weapon;Hass Hass;Naina;Lehanga",
+        ["AP Dhillon"] = "Brown Munde;Excuse;With You;Insane;Summer High;Majhail;Desires;Spaceship;Dil Nu;Hills;True Stories;Thodi Si Daaru;Saada Pyaar;Tere Te;Dream Girl",
+        ["Sidhu Moose Wala"] = "The Last Ride;295;So High;Dollar;Legend;Old Skool;Same Beef;Just Listen;Bambiha Bole;Jatt Da Muqabala;Levels;47;Burberry;Moosetape;Sattu",
+        ["Neha Kakkar"] = "Dilbar;Kala Chashma;Aankh Marey;Garmi;Kakkar Sisters;O Saki Saki;Mile Ho Tum;Sunny Sunny;London Thumakda;Cheez Badi;Dheeme Dheeme;Coca Cola;Gale Lagna;Nikle Currant;Oh Humsafar",
+        ["Atif Aslam"] = "Tera Hone Laga Hoon;Pehli Nazar Mein;Tajdar E Haram;Dil Diyan Gallan;Jeene Laga Hoon;Woh Lamhe;Tu Jaane Na;Be Intehaan;Tere Sang Yaara;Kuch Is Tarah;Doorie;Main Rang Sharbaton Ka;Aadat;Pehli Dafa;Dekhte Dekhte",
+        ["Shreya Ghoshal"] = "Deewani Mastani;Teri Meri;Sun Raha Hai Na Tu;Chikni Chameli;Manwa Laage;Nagada Sang Dhol;Ghoomar;Bahara;Agar Tum Mil Jao;Pinga;Piyu Bole;Ye Ishq Hai;Barso Re;Jab Se Tere Naina;Saans",
+        ["Divine"] = "Mere Gully Mein;Yeh Mera Bombay;Kohinoor;Satya;Jungli Sher;Mirchi;Farak;Punya Paap;Chorni;Rahu;Baazigar;Sher;Rok Sako To Rok Lo;Gunehgar;Jaadugar",
+        ["Emiway Bantai"] = "Machayenge;Samajh Mein Aaya Kya;Khatam Hone Wala;Aaja Meri Gaadi Mein Baith Ja;Firse Machayenge;Bantai Ka Beat;Sunta Hai Na;Mere Dil Mein;Gaana Chala;Jawab;Fuck Everyone;Kar Har Maidaan Fateh;Hawa Mein Rehne Ka;Funny Mashup;Bhaag Bhaag",
+        ["KR$NA"] = "Machayenge 3;Elevated;Joota Phek Ke;I Guess;Kaun Hai Tu;Sab Kuch;Tu Hai Kon;Seedhi Baat;Hunger;Gaali Gaali;No Cap;Vyanjan;Ghayal;Nipah;Naam Ka Dar",
+        ["Raftaar"] = "Mantoiyat;Dhaakad;Swag Mera Desi;Sheikh Chilli;Baby Marvake Maanegi;Gunday;Aaja Ni Aaja;Naach Meri Rani;Dhakkad;Bom Digi Digi;Lamborghini;Bandook;Bhai Ka Birthday;Jab Tak;Rap Ke Rajkumar",
+        ["Jubin Nautiyal"] = "Lut Gaye;Raataan Lambiyan;Tum Hi Aana;Humnava Mere;Baarish Ban Jaana;Tujhe Kitna Chahne Lage;Dil Galti Kar Baitha Hai;Ek Mulaqat;Tera Zikr;Kabhi Tumhein;Mere Rashke Qamar;Wafa Na Raas Aayee;Duniyaa;Aaj Bhi;Bheegi Bheegi",
+        ["Darshan Raval"] = "Chogada;Kabhi Jo Badal Barse;Mere Samne Wali Khidki Mein;Kamaal Karte Ho;Asal Mein;Bhula Dunga;Tera Ho Gaya;Tera Zikr;Ek Tarfa;Mere Dil Ko;Tere Liye;Tu Meri Nahi;Ve Maahi;Ghungroo;Ae Dil Hai Mushkil",
+        ["B Praak"] = "Filhall;Mann Bharryaa;Teri Mitti;Baarish Ki Jaaye;Kya Baat Ay;Pachtaoge;Qismat;Zindagi Kya Hai;Ve Maahi;Khyaal Rakhya Kar;Mast Magan;Tum Bin;Masakali 2.0;Ranjha;Hum Dono",
+        ["Guru Randhawa"] = "Lahore;High Rated Gabru;Suit Suit;Patola;Slowly Slowly;Made In India;Ban Ja Rani;Igi;Naach Meri Rani;Dance Meri Rani;Surma Surma;Downtown;Fashion;Tenu Suit Karda;Morni",
+        ["Sonu Nigam"] = "Abhi Mujh Mein Kahin;Kal Ho Naa Ho;Suraj Hua Maddham;Saathiya;Main Agar Kahoon;Tumhe Apna Banane Ka;Sandese Aate Hain;Ye Dil Deewana;Do Pal;Dil Ibadat;Mere Haath Mein;Panchi Nadiyan;Ae Meri Zohra Jabeen;Humko Humise Chura Lo;Tanha Dil",
+        ["Kishore Kumar"] = "Mere Sapno Ki Rani;Chingari Koi Bhadke;Ek Ladki Bheegi Bhaagi Si;Roop Tera Mastana;Pal Pal Dil Ke Paas;Yeh Shaam Mastani;Zindagi Ke Safar Mein;Mere Naina Sawan Bhadon;O Saathi Re;Khaike Paan Banaras Wala;Dil Aaj Shayar Hai;Aane Wala Pal;Yeh Jo Mohabbat Hai;Kuchh To Log Kahenge;Pyar Diwana Hota Hai",
+        ["Lata Mangeshkar"] = "Lag Ja Gale;Ajeeb Dastan Hai Yeh;Pyar Kiya To Darna Kya;Tere Bina Jiya Jaye Na;Aayega Aanewala;Ae Mere Watan Ke Logo;Tujhe Dekha To;Chalte Chalte;Dil Hum Hum Kare;Yeh Kahan Aa Gaye Hum;Naam Gum Jayega;Mera Saaya;Kabhi Kabhie;Pyar Hua Ikrar Hua;Jiya Jale",
+        ["Mohammed Rafi"] = "Baharon Phool Barsao;Chaudhvin Ka Chand;Yeh Duniya Yeh Mehfil;Kya Hua Tera Wada;Badan Pe Sitare;Din Dhal Jaye;Chahunga Main Tujhe;Tum Mujhe Yun;Aaj Mausam Bada Beimaan;Suhani Raat Dhal Chuki;Yeh Reshmi Zulfein;Teri Pyari Pyari Surat;Ehsan Tera Hoga;Pukarta Chala Hoon;Khuda Bhi Aasman Se",
+        ["A.R. Rahman"] = "Jai Ho;Tum Ho;Kun Faya Kun;Dil Se Re;Chaiyya Chaiyya;Tere Bina;Humma Humma;Khwaja Mere Khwaja;Ok Jaanu;Vande Mataram;Roja Janeman;Mala;Muqabla;Urvasi Urvasi;Ye Jo Des Hai Tera",
+        ["Pritam"] = "Kabira;Tum Hi Ho Bandhu;Subhanallah;Channa Mereya;Ae Dil Hai Mushkil;Tum Se Hi;Pehli Baar;Sooraj Dooba Hai;Kala Chashma;Laal Ishq;Bulleya;Dilliwaali Girlfriend;Ghungroo;Malang;Zaalima",
+        ["Anirudh Ravichander"] = "Why This Kolaveri Di;Chellamma;Vaathi Coming;Arabic Kuthu;Jalabulajangu;Rowdy Baby;Hukum;Badass;Ranjithame;Zinda Banda;Chaleya;Ullaallaa;Naa Ready;Tum Tum;Ruler",
+        ["Vishal Mishra"] = "Kaise Hua;Tum Se Hi;Khairiyat;Hawayein;Pal;Soulmate;Aaj Bhi;Kaise Hua Kabir Singh;Dil Mein Ho Tum;Raataan Lambiyan;Chal Ghar Chalen;Oh Aasman Walle;Tere Liye;Mera Hua;Tu Hai Ki Nahi",
+        ["Karan Aujla"] = "Softly;Tauba Tauba;Winning Speech;Chitta Kurta;Admirin You;Jee Ni Lagda;52 Bars;On Top;Don't Look;Players;Wavy;Yaar Tera Superstar;Bachke Bachke;Mexico;Jhanjhar",
+        ["Prateek Kuhad"] = "Cold Mess;Kasoor;Tum Jab Paas;Khone Do;Tune Kaha;Tum Mere Ho;Kahaani Suno;Dil Beparwah;Fiction;Raat Ke Nashe Mein;Goodbye;Saajna;Kya Karein;Choti Si Baat;Waheguru",
+        ["Seedhe Maut"] = "Namastute;Nanchaku;Khush Raho;Teri K====;Rap Do;Bhoot Bhaag;Shaktimaan;Gandi Aulad;Lunch Break;2 Ki;Jaa Rahe Ho;Kyun;Sanki;Meri Baat;Chaska",
+        ["MC Stan"] = "Insaan;Basti Ka Hasti;Tadipaar;Hustle;Khauf;Wata;Dekh Kaun Aaya;Mere Mann;Rider;Mere Jaisa Nahi;Ek Din Pyar;Kismat;Bhula Diya;Chaand;Jaan Se",
+        ["Tanishk Bagchi"] = "Tareefan;Kamariya;Dilbar;Saki Saki;Hauli Hauli;Ghungroo;Cham Cham;Shona Shona;Tum Hi Aana;Aankh Marey;Mera Hai Tu;Dheeme Dheeme;Kudiye Ni;Lagdi Lahore Di;Kamli",
+        ["Bollywood Hits"] = "Kesariya;Apna Bana Le;Jhoome Jo Pathaan;Chaleya;Tum Hi Ho;Raataan Lambiyan;Kala Chashma;Besharam Rang;Gerua;Ghungroo;Manike;Satranga;Zinda Banda;What Jhumka;Heeriye",
+        ["Punjabi"] = "Brown Munde;Lover;Softly;295;Excuse;Tauba Tauba;Moosetape;Laembadgini;Patola;Do You Know;Born To Shine;Chitta Kurta;Pasoori;Admirin You;Winning Speech",
+        ["Hindi Rap"] = "Machayenge;Mere Gully Mein;Insaan;Namastute;Kohinoor;Khatam Hone Wala;Mantoiyat;Basti Ka Hasti;Nanchaku;Yeh Mera Bombay;Tadipaar;Elevated;Joota Phek Ke;Samajh Mein Aaya Kya;Hustle",
+        ["Lofi Hindi"] = "Kahani Suno;Tum Hi Ho Lofi;Kesariya Lofi;Raabta Lofi;Channa Mereya Lofi;Pehli Nazar Mein Lofi;Heeriye Lofi;Apna Bana Le Lofi;Satranga Lofi;Tera Ban Jaunga Lofi;Phir Bhi Tumko Chahunga Lofi;Maan Meri Jaan Lofi;Sajni Lofi;Humsafar Lofi;Pasoori Lofi",
+        ["90s Bollywood"] = "Tujhe Dekha To;Chaiyya Chaiyya;Pardesi Pardesi;Kuch Kuch Hota Hai;Tum Paas Aaye;Ek Ladki Ko Dekha;Dil To Pagal Hai;Jaadu Teri Nazar;Mera Dil Bhi Kitna Pagal Hai;Chura Ke Dil Mera;Dola Re Dola;Tip Tip Barsa Pani;Akele Hum Akele Tum;Aankhon Mein Teri;Pehla Nasha",
+        ["Romantic Hindi"] = "Tum Hi Ho;Raabta;Kaise Hua;Tera Ban Jaunga;Khairiyat;Hamari Adhuri Kahani;Agar Tum Saath Ho;Pehli Nazar Mein;Muskurane Ki Wajah;Phir Bhi Tumko Chahunga;Tere Liye;Tujh Mein Rab Dikhta Hai;Kabira;Bol Do Na Zara;Tum Se Hi",
+        ["The Weeknd"] = "Blinding Lights;Starboy;Save Your Tears;Can't Feel My Face;The Hills;Die For You;Earned It;Often;Call Out My Name;I Feel It Coming;Heartless;After Hours;Take My Breath;Out Of Time;Less Than Zero",
+        ["Drake"] = "God's Plan;One Dance;Hotline Bling;In My Feelings;Started From The Bottom;Passionfruit;Hold On We're Going Home;Nice For What;Toosie Slide;Rich Flex;Jimmy Cooks;Controlla;Energy;Laugh Now Cry Later;Take Care",
+        ["Eminem"] = "Lose Yourself;Without Me;The Real Slim Shady;Not Afraid;Love The Way You Lie;Stan;Mockingbird;Rap God;Godzilla;Venom;Till I Collapse;Sing For The Moment;Cleanin Out My Closet;The Monster;Killshot",
+        ["Ed Sheeran"] = "Shape Of You;Perfect;Thinking Out Loud;Photograph;Castle On The Hill;Bad Habits;Shivers;Galway Girl;Sing;Happier;I Don't Care;Eyes Closed;Lego House;The A Team;Celestial",
+        ["Taylor Swift"] = "Shake It Off;Blank Space;Love Story;Anti-Hero;Cruel Summer;Bad Blood;Style;Lover;Willow;Cardigan;You Belong With Me;We Are Never Ever Getting Back Together;Fortnight;Delicate;Look What You Made Me Do",
+        ["Post Malone"] = "Circles;Sunflower;Rockstar;Congratulations;Better Now;White Iverson;I Fall Apart;Wow;Goodbyes;Psycho;Chemical;Overdrive;Saint-Tropez;Take What You Want;Mourning",
+        ["Dua Lipa"] = "Levitating;Don't Start Now;New Rules;Houdini;One Kiss;Physical;IDGAF;Break My Heart;Dance The Night;Be The One;Hotter Than Hell;Illusion;Training Season;Cold Heart;Electricity",
+        ["Justin Bieber"] = "Baby;Sorry;Love Yourself;Peaches;Yummy;Ghost;Stay;What Do You Mean;Boyfriend;Intentions;Holy;Lonely;One Time;Company;Anyone",
+        ["Billie Eilish"] = "Bad Guy;Ocean Eyes;Lovely;Happier Than Ever;Bury A Friend;Everything I Wanted;When The Party's Over;Therefore I Am;Birds Of A Feather;What Was I Made For;Lunch;Your Power;No Time To Die;Ilomilo;Bellyache",
+        ["Travis Scott"] = "Sicko Mode;Goosebumps;Highest In The Room;Butterfly Effect;Antidote;Stargazing;Fein;Telekinesis;Franchise;Pick Up The Phone;Mamacita;Yosemite;Nightcrawler;Maria I'm Drunk;The Scotts",
+        ["Kendrick Lamar"] = "HUMBLE;DNA;Not Like Us;Swimming Pools;Money Trees;Alright;Poetic Justice;Bitch Don't Kill My Vibe;Love;Loyalty;Euphoria;All The Stars;Squabble Up;Luther;Count Me Out",
+        ["Coldplay"] = "Yellow;Viva La Vida;Fix You;The Scientist;Paradise;A Sky Full Of Stars;Clocks;Hymn For The Weekend;Higher Power;My Universe;Adventure Of A Lifetime;Something Just Like This;Magic;Every Teardrop Is A Waterfall;Speed Of Sound",
+        ["Imagine Dragons"] = "Believer;Thunder;Radioactive;Demons;Whatever It Takes;Bones;It's Time;On Top Of The World;Enemy;Natural;Birds;Sharks;Warriors;Follow You;Zero",
+        ["Bruno Mars"] = "Uptown Funk;Just The Way You Are;Locked Out Of Heaven;When I Was Your Man;Treasure;Grenade;24K Magic;That's What I Like;Leave The Door Open;Die With A Smile;The Lazy Song;Count On Me;Versace On The Floor;Marry You;Finesse",
+        ["Ariana Grande"] = "7 Rings;Thank U Next;Positions;Side To Side;Into You;No Tears Left To Cry;Break Free;God Is A Woman;Problem;Dangerous Woman;One Last Time;Bang Bang;Love Me Harder;We Can't Be Friends;Yes And",
+        ["Linkin Park"] = "In The End;Numb;Faint;Crawling;What I've Done;Somewhere I Belong;Bleed It Out;New Divide;Breaking The Habit;One Step Closer;Heavy;Castle Of Glass;Burn It Down;Papercut;Given Up",
+        ["Juice WRLD"] = "Lucid Dreams;All Girls Are The Same;Robbery;Wasted;Bandit;Legends;Come And Go;Righteous;Armed And Dangerous;Wishing Well;Hear Me Calling;Lean Wit Me;Conversations;Fine China;Life's A Mess",
+        ["XXXTentacion"] = "SAD!;Moonlight;Jocelyn Flores;Changes;Look At Me;Revenge;Hope;Fuck Love;Everybody Dies In Their Nightmares;Royalty;Numb;Bad Vibes Forever;Save Me;The Explanation;Riot",
+        ["Alan Walker"] = "Faded;Alone;Sing Me To Sleep;The Spectre;On My Way;Darkside;Lily;Different World;Play;All Falls Down;Ignite;Lost Control;Alone Pt II;Diamond Heart;Hero",
+        ["Marshmello"] = "Happier;Alone;Silence;Friends;Wolves;Summer;Blocks;Check This Out;Find Me;Light It Up;Takeover;Here With Me;Be Kind;Tell Me;Chasing Colors",
+        ["Rihanna"] = "Umbrella;We Found Love;Diamonds;Only Girl In The World;Work;Stay;Needed Me;Don't Stop The Music;S&M;Rude Boy;Pon De Replay;What's My Name;Where Have You Been;Love On The Brain;Disturbia",
+        ["Kanye West"] = "Stronger;Gold Digger;Heartless;Power;Jesus Walks;All Of The Lights;Runaway;Flashing Lights;Homecoming;Love Lockdown;Good Life;Black Skinhead;Famous;Bound 2;Niggas In Paris",
+        ["Lil Nas X"] = "Old Town Road;Montero Call Me By Your Name;Industry Baby;Sun Goes Down;That's What I Want;Thats A Fact;Panini;Rodeo;Holiday;Scoop;Dolla Sign Slime;Star Walkin;Late To Da Party;Late To Da Party;J Christ",
+        ["Sia"] = "Chandelier;Cheap Thrills;Unstoppable;Elastic Heart;The Greatest;Titanium;Snowman;Bird Set Free;Alive;Big Girls Cry;Move Your Body;Reaper;Never Give Up;Cheap Thrills Remix;Eye Of The Needle",
+    }
+    local function catStubs(name)
+        local raw = CAT_RAW[name]
+        if not raw then return nil end
+        local out = {}
+        for t in raw:gmatch("[^;]+") do
+            if #t > 1 then
+                local isArtist = not (name == "Bollywood Hits" or name == "Punjabi" or name == "Hindi Rap" or name == "Lofi Hindi" or name == "90s Bollywood" or name == "Romantic Hindi")
+                table.insert(out, { src = "stub", id = "stub:" .. name .. ":" .. t, title = t, artist = isArtist and name or "", q = isArtist and (t .. " " .. name) or t, dur = 0, url = "", full = false })
+            end
+        end
+        return out
+    end
     M.ind = { active = nil, results = {} }
     local renderInd
     local function loadBrowse(name, query, byArtist)
         M.ind.active = name
-        M.ind.results = {}
-        M.ind.loading = true
+        M.ind.results = catStubs(query and name or name) or {}
+        M.ind.loading = (#M.ind.results == 0)
         renderInd()
         task.spawn(function()
             local out, seen = {}, {}
@@ -15771,9 +15870,13 @@ pcall(function()
             if byArtist then addDz(jget("https://api.deezer.com/search?q=" .. enc('artist:"' .. name .. '"') .. "&limit=40")) end
             if #out < 10 then addDz(jget("https://api.deezer.com/search?q=" .. enc(query or name) .. "&limit=40")) end
             if M.ind.active ~= name then return end
-            M.ind.results = out
             if #out > 0 then
-                if M.view == "ind" then renderInd() end
+                if M.ind.results[1] and M.ind.results[1].src == "stub" and M.cur and M.cur.src == "stub" then
+                    -- user already playing a stub: don't yank the list under them
+                else
+                    M.ind.results = out
+                    if M.view == "ind" then renderInd() end
+                end
                 prefetch(out)
             end
             local base = #out
@@ -15788,8 +15891,8 @@ pcall(function()
             if M.ind.active == name then
                 M.ind.loading = false
                 if M.view == "ind" then
-                    if base == 0 then renderInd()
-                    else
+                    if base == 0 then if #(M.ind.results or {}) == 0 then renderInd() end
+                    elseif M.ind.results == out then
                         for k, t in ipairs(extra) do
                             trackRow(t, 10 + base + k, function() M.setQueue(M.ind.results, base + k) end, true)
                         end
