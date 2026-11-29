@@ -11226,7 +11226,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V18 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V19 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -15133,15 +15133,17 @@ pcall(function()
     mk("UIGradient", panel, { Rotation = 90, Color = ColorSequence.new(rgb(34, 44, 38), rgb(12, 12, 14)) })
 
     local topRow = mk("Frame", panel, { Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 8), BackgroundTransparency = 1, ZIndex = 281 })
-    mk("TextLabel", topRow, { Size = UDim2.fromOffset(84, 26), BackgroundTransparency = 1, Text = "🎧 MUSIC", TextColor3 = GREEN, Font = Enum.Font.GothamBlack, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 282 })
+    mk("TextLabel", topRow, { Size = UDim2.fromOffset(26, 26), BackgroundTransparency = 1, Text = "🎧", TextColor3 = GREEN, Font = Enum.Font.GothamBlack, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 282 })
     local function chip(parent, text, x, w)
         local b = mk("TextButton", parent, { Size = UDim2.fromOffset(w, 22), Position = UDim2.fromOffset(x, 2), BackgroundColor3 = ROW, Text = text, TextColor3 = rgb(190, 195, 205), Font = Enum.Font.GothamBold, TextSize = 9.5, AutoButtonColor = false, ZIndex = 282, Corner = UDim.new(1, 0) })
         return b
     end
-    local tabSearch = chip(topRow, "SEARCH", 86, 58)
-    local tabQueue = chip(topRow, "QUEUE", 148, 52)
-    local tabAccess = chip(topRow, "ACCESS", 204, 58)
-    local liveChip = chip(topRow, "LIVE: OFF", 266, 92)
+    local tabSearch = chip(topRow, "SEARCH", 30, 56)
+    local tabLib = chip(topRow, "LIBRARY", 90, 56)
+    local tabMy = chip(topRow, "MY IDS", 150, 46)
+    local tabQueue = chip(topRow, "QUEUE", 200, 50)
+    local tabAccess = chip(topRow, "ACCESS", 254, 56)
+    local liveChip = chip(topRow, "LIVE: OFF", 314, 84)
     local closeBtn = mk("TextButton", topRow, { Size = UDim2.fromOffset(24, 24), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 1), BackgroundColor3 = ROW, Text = "x", TextColor3 = Colors.Danger, Font = Enum.Font.GothamBlack, TextSize = 12, AutoButtonColor = false, ZIndex = 282, Corner = UDim.new(1, 0) })
 
     local searchWrap = mk("Frame", panel, { Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, 40), BackgroundColor3 = rgb(40, 40, 46), ZIndex = 281, Corner = UDim.new(1, 0) })
@@ -15274,16 +15276,269 @@ pcall(function()
         end
         if n == 0 then note("No other players in this server right now.") end
     end
+
+    -- =====================================================================
+    -- 📚 ROBLOX ID LIBRARY (live from robloxden.com) + MY IDS (your own custom IDs)
+    -- =====================================================================
+    local MS = game:GetService("MarketplaceService")
+    local LIBFILE = FOLDER .. "/lib_index_v1.json"
+    local MYFILE = FOLDER .. "/my_ids_" .. tostring(lp.UserId) .. ".json"
+    local LIB = { list = {}, ids = {}, pages = {}, page = 1, maxPage = 248, q = "", results = {}, crawling = false, done = 0 }
+    M.LIB = LIB
+    M.myids = {}
+    pcall(function()
+        if S.isF(LIBFILE) then
+            local d = Svc.Http:JSONDecode(S.readF(LIBFILE))
+            if type(d) == "table" and type(d.list) == "table" then
+                LIB.list = d.list
+                for _, e in ipairs(d.list) do LIB.ids[e.id] = true end
+                LIB.done = tonumber(d.done) or 0
+            end
+        end
+        if S.isF(MYFILE) then
+            local d = Svc.Http:JSONDecode(S.readF(MYFILE))
+            if type(d) == "table" and type(d.ids) == "table" then M.myids = d.ids end
+        end
+    end)
+    local function saveLib() pcall(function() S.writeF(LIBFILE, Svc.Http:JSONEncode({ list = LIB.list, done = LIB.done })) end) end
+    local function saveMy() pcall(function() S.writeF(MYFILE, Svc.Http:JSONEncode({ ids = M.myids })) end) end
+    local function unesc(t)
+        t = t:gsub("&amp;", "&"):gsub("&#x27;", "'"):gsub("&#39;", "'"):gsub("&quot;", '"'):gsub("&lt;", "<"):gsub("&gt;", ">")
+        return (t:gsub("^%s+", ""):gsub("%s+$", ""))
+    end
+    local function isNoise(t)
+        return t == "Copy" or t == "Copied!" or t == "Listen on Roblox" or t:match("^Show %d+ Matching") ~= nil
+            or t:match("^%d+:%d+$") ~= nil or t:match("^[%d%.…]+$") ~= nil
+    end
+    local function durSec(d) local m, sec = tostring(d or ""):match("^(%d+):(%d+)$"); return m and (tonumber(m) * 60 + tonumber(sec)) or 0 end
+    local function parseEntries(html)
+        local out, seenId = {}, {}
+        local pos, prevEnd = 1, 1
+        while true do
+            local a, b, id = html:find("roblox%.com/library/(%d+)", pos)
+            if not a then break end
+            pos = b + 1
+            local seg = html:sub(math.max(prevEnd, a - 3500), a - 1)
+            prevEnd = b + 1
+            seg = seg:gsub("<script.-</script>", ""):gsub("<style.-</style>", "")
+            local kept, dur = {}, nil
+            for txt in seg:gmatch(">([^<]+)<") do
+                txt = unesc(txt)
+                if txt ~= "" then
+                    if txt:match("^%d+:%d+$") then dur = txt end
+                    if not isNoise(txt) then kept[#kept + 1] = txt end
+                end
+            end
+            if #id >= 5 and not seenId[id] then
+                seenId[id] = true
+                table.insert(out, { id = id, n = kept[#kept - 1] or kept[#kept] or ("Song " .. id), a = (#kept >= 2) and kept[#kept] or "", d = dur })
+            end
+        end
+        return out
+    end
+    local function mergeEntries(es)
+        for _, e in ipairs(es) do
+            if not LIB.ids[e.id] then LIB.ids[e.id] = true; table.insert(LIB.list, e) end
+        end
+    end
+    local function getPage(n)
+        if LIB.pages[n] then return LIB.pages[n] end
+        local html = get("https://robloxden.com/music-codes" .. (n > 1 and ("/" .. n) or ""))
+        if not html then return nil end
+        local es = parseEntries(html)
+        if #es > 0 then LIB.pages[n] = es; mergeEntries(es) end
+        return #es > 0 and es or nil
+    end
+    local function startCrawl()
+        if LIB.crawling then return end
+        LIB.crawling = true
+        task.spawn(function()
+            local nextP, finished = 1, 0
+            for _ = 1, 3 do
+                task.spawn(function()
+                    while true do
+                        local n = nextP
+                        if n > LIB.maxPage then break end
+                        nextP = n + 1
+                        pcall(getPage, n)
+                        LIB.done = math.max(LIB.done, n)
+                        if n % 25 == 0 then saveLib() end
+                        task.wait(0.3)
+                    end
+                    finished = finished + 1
+                end)
+            end
+            local t0 = tick()
+            while finished < 3 and tick() - t0 < 600 do task.wait(0.5) end
+            saveLib()
+            LIB.crawling = false
+        end)
+    end
+    -- authoritative names from Roblox itself (throttled)
+    local infoQ, infoBusy = {}, 0
+    local function pumpInfo()
+        while infoBusy < 3 and #infoQ > 0 do
+            local it = table.remove(infoQ, 1)
+            infoBusy = infoBusy + 1
+            task.spawn(function()
+                local ok, info = pcall(function() return MS:GetProductInfo(tonumber(it.e.id)) end)
+                if ok and type(info) == "table" then
+                    it.e.rn = clean(info.Name)
+                    it.e.ra = clean(info.Creator and info.Creator.Name or "")
+                    it.e.notAudio = (info.AssetTypeId ~= nil and info.AssetTypeId ~= 3) or nil
+                end
+                infoBusy = infoBusy - 1
+                pcall(it.cb, it.e)
+                pumpInfo()
+            end)
+        end
+    end
+    local function resolveInfo(e, cb)
+        if e.rn then pcall(cb, e); return end
+        table.insert(infoQ, { e = e, cb = cb })
+        pumpInfo()
+    end
+    local function entryTrack(e)
+        return { src = "rb", id = e.id, title = e.rn or e.n or ("Roblox audio " .. e.id), artist = e.ra or e.a or "Roblox library", url = "rbxassetid://" .. e.id, dur = durSec(e.d), full = true }
+    end
+    local function idRow(e, order, entries, idx, extra)
+        local row = mk("TextButton", list, { Name = "Row", Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = ROW, BackgroundTransparency = 0.1, Text = "", AutoButtonColor = false, LayoutOrder = order, ZIndex = 282, Corner = UDim.new(0, 10) })
+        mk("TextLabel", row, { Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = rgb(44, 44, 50), Text = "🎵", TextSize = 16, ZIndex = 283, Corner = UDim.new(0, 6) })
+        local tl = mk("TextLabel", row, { Size = UDim2.new(1, -150, 0, 16), Position = UDim2.fromOffset(52, 7), BackgroundTransparency = 1, Text = e.rn or e.n or "?", TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 283 })
+        local sl = mk("TextLabel", row, { Size = UDim2.new(1, -150, 0, 14), Position = UDim2.fromOffset(52, 24), BackgroundTransparency = 1, Text = (e.ra or e.a or "") .. "  •  ID " .. e.id, TextColor3 = rgb(160, 165, 175), Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 283 })
+        mk("TextLabel", row, { Size = UDim2.fromOffset(38, 16), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, extra and -40 or -10, 0.5, 0), BackgroundColor3 = rgb(60, 60, 70), Text = e.d or "ID", TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBlack, TextSize = 8, ZIndex = 283, Corner = UDim.new(1, 0) })
+        if extra then
+            local xb = mk("TextButton", row, { Size = UDim2.fromOffset(24, 24), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), BackgroundTransparency = 1, Text = extra.glyph, TextColor3 = extra.color, Font = Enum.Font.GothamBlack, TextSize = 14, AutoButtonColor = false, ZIndex = 285 })
+            xb.MouseButton1Click:Connect(function() extra.fn(e, xb) end)
+        end
+        resolveInfo(e, function(ee)
+            if tl.Parent then
+                tl.Text = ee.rn or ee.n or "?"
+                sl.Text = (ee.ra ~= "" and ee.ra or ee.a or "") .. "  •  ID " .. ee.id .. (ee.notAudio and "  •  not audio" or "")
+            end
+        end)
+        row.MouseButton1Click:Connect(function()
+            local tracks = {}
+            for i2, ee in ipairs(entries) do tracks[i2] = entryTrack(ee) end
+            M.setQueue(tracks, idx)
+        end)
+        return row
+    end
+    local function addMy(id, name)
+        for _, e in ipairs(M.myids) do if e.id == id then return end end
+        table.insert(M.myids, 1, { id = id, n = (name ~= "" and name) or nil, a = "My ID" })
+        saveMy()
+    end
+    local renderLib, renderMy
+    local function libStatus(order)
+        mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, LayoutOrder = order, Text = "Roblox ID library  •  indexed " .. #LIB.list .. " songs (" .. math.min(LIB.done, LIB.maxPage) .. "/" .. LIB.maxPage .. " pages)  •  tap to play, ★ to save", TextColor3 = GREEN, Font = Enum.Font.GothamMedium, TextSize = 8.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 282 })
+    end
+    function renderLib()
+        clearList()
+        if not LIB.crawling and (LIB.done or 0) < LIB.maxPage then startCrawl() end
+        local data = (LIB.q ~= "") and LIB.results or LIB.pages[LIB.page]
+        if not data then
+            note("Loading library page " .. LIB.page .. "...")
+            task.spawn(function()
+                local es = getPage(LIB.page)
+                if M.view == "lib" and LIB.q == "" then if es then renderLib() else note("Could not load robloxden.com (check executor HTTP).") end end
+            end)
+            return
+        end
+        libStatus(0)
+        if #data == 0 then note("No match in the index yet. It is still indexing - try again in a minute, or type an artist name / an ID.") return end
+        for i, e in ipairs(data) do
+            idRow(e, i, data, i, { glyph = "★", color = rgb(255, 205, 60), fn = function(ee, b) addMy(ee.id, ee.rn or ee.n or ""); b.Text = "✓"; task.delay(1, function() if b.Parent then b.Text = "★" end end) end })
+        end
+        if LIB.q == "" then
+            local pg = mk("Frame", list, { Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1, LayoutOrder = 9999, ZIndex = 282 })
+            local function pbtn(text, x, fn)
+                local b = mk("TextButton", pg, { Size = UDim2.fromOffset(70, 24), Position = UDim2.new(0.5, x, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = ROW, Text = text, TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBold, TextSize = 10, AutoButtonColor = false, ZIndex = 283, Corner = UDim.new(1, 0) })
+                b.MouseButton1Click:Connect(fn)
+            end
+            pbtn("< PREV", -90, function() LIB.page = math.max(1, LIB.page - 1); renderLib() end)
+            mk("TextLabel", pg, { Size = UDim2.fromOffset(90, 24), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Text = "Page " .. LIB.page .. " / " .. LIB.maxPage, TextColor3 = rgb(200, 205, 215), Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 283 })
+            pbtn("NEXT >", 90, function() LIB.page = math.min(LIB.maxPage, LIB.page + 1); renderLib() end)
+        end
+    end
+    local function libSearch(q)
+        q = (q or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        LIB.q = q
+        if q == "" then renderLib() return end
+        local rid = q:match("^(%d%d%d%d%d+)$") or q:match("/library/(%d+)") or q:match("^rbxassetid://(%d+)")
+        if rid then
+            local e = { id = rid, a = "Roblox library" }
+            LIB.results = { e }
+            renderLib()
+            return
+        end
+        local toks = {}
+        for t in q:lower():gmatch("%S+") do table.insert(toks, t) end
+        local res = {}
+        for _, e in ipairs(LIB.list) do
+            local hay = ((e.rn or e.n or "") .. " " .. (e.ra or e.a or "") .. " " .. e.id):lower()
+            local okAll = true
+            for _, t in ipairs(toks) do if not hay:find(t, 1, true) then okAll = false; break end end
+            if okAll then table.insert(res, e); if #res >= 80 then break end end
+        end
+        LIB.results = res
+        renderLib()
+        -- artist / tag pages on robloxden (slug from the query) for anything not indexed yet
+        local slug = q:lower():gsub("[^%w]+", "-"):gsub("^%-+", ""):gsub("%-+$", "")
+        if slug ~= "" then
+            task.spawn(function()
+                for _, kind in ipairs({ "artists", "tags", "genres" }) do
+                    local html = get("https://robloxden.com/music-codes/" .. kind .. "/" .. slug)
+                    if html then
+                        local es = parseEntries(html)
+                        if #es > 0 then
+                            mergeEntries(es)
+                            if LIB.q == q then
+                                local have = {}
+                                for _, e in ipairs(LIB.results) do have[e.id] = true end
+                                for _, e in ipairs(es) do if not have[e.id] then table.insert(LIB.results, e) end end
+                                if M.view == "lib" then renderLib() end
+                            end
+                            break
+                        end
+                    end
+                end
+            end)
+        end
+    end
+    local function myAddFromBox(text)
+        text = (text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        local id = text:match("(%d%d%d%d%d+)")
+        if not id then note("Type a Roblox audio ID (5+ digits). Optional name after it, e.g.  1843521374 My Song") return end
+        local name = text:gsub("^.-" .. id, ""):gsub("^%s+", ""):gsub("%s+$", "")
+        addMy(id, name)
+        box.Text = ""
+        renderMy()
+    end
+    function renderMy()
+        clearList()
+        if #M.myids == 0 then note("Your saved IDs appear here.\nType an ID above and press ADD, or tap ★ on any library song.") return end
+        for i, e in ipairs(M.myids) do
+            idRow(e, i, M.myids, i, { glyph = "x", color = Colors.Danger, fn = function(ee)
+                for k, v in ipairs(M.myids) do if v == ee then table.remove(M.myids, k) break end end
+                saveMy(); renderMy()
+            end })
+        end
+    end
+
     local function setView(v)
         M.view = v
-        for name, b in pairs({ search = tabSearch, queue = tabQueue, access = tabAccess }) do
+        for name, b in pairs({ search = tabSearch, lib = tabLib, my = tabMy, queue = tabQueue, access = tabAccess }) do
             b.BackgroundColor3 = (name == v) and GREEN or ROW
             b.TextColor3 = (name == v) and rgb(0, 0, 0) or rgb(190, 195, 205)
         end
-        searchWrap.Visible = (v == "search")
-        list.Position = UDim2.fromOffset(10, v == "search" and 76 or 40)
-        list.Size = UDim2.new(1, -20, 1, v == "search" and -170 or -134)
-        if v == "search" then renderResults() elseif v == "queue" then renderQueue() else renderAccess() end
+        local showBox = (v == "search" or v == "lib" or v == "my")
+        searchWrap.Visible = showBox
+        list.Position = UDim2.fromOffset(10, showBox and 76 or 40)
+        list.Size = UDim2.new(1, -20, 1, showBox and -170 or -134)
+        goBtn.Text = (v == "my") and "ADD" or "SEARCH"
+        box.PlaceholderText = (v == "lib") and "Search the ID library: song, artist or ID" or (v == "my") and "Roblox audio ID  (optional name after it)" or "Song / artist, mp3 link, Roblox audio ID, or type: game"
+        if v == "search" then renderResults() elseif v == "lib" then renderLib() elseif v == "my" then renderMy() elseif v == "queue" then renderQueue() else renderAccess() end
     end
     function refreshRows() if panel.Visible then if M.view == "search" then renderResults() elseif M.view == "queue" then renderQueue() end end end
 
@@ -15294,7 +15549,7 @@ pcall(function()
     local suggTok, suppress = 0, false
     local function hideSugg() suggTok = suggTok + 1; sugg.Visible = false end
     box:GetPropertyChangedSignal("Text"):Connect(function()
-        if suppress then return end
+        if suppress or M.view ~= "search" then return end
         local q = box.Text:gsub("^%s+", ""):gsub("%s+$", "")
         suggTok = suggTok + 1
         local my = suggTok
@@ -15408,8 +15663,16 @@ pcall(function()
         end)
     end
     doSearchImpl = doSearch
-    goBtn.MouseButton1Click:Connect(function() hideSugg(); doSearch(box.Text) end)
-    box.FocusLost:Connect(function(enter) if enter then hideSugg(); doSearch(box.Text) end end)
+    local function submit(text)
+        hideSugg()
+        if M.view == "lib" then libSearch(text)
+        elseif M.view == "my" then myAddFromBox(text)
+        else doSearch(text) end
+    end
+    goBtn.MouseButton1Click:Connect(function() submit(box.Text) end)
+    box.FocusLost:Connect(function(enter) if enter then submit(box.Text) end end)
+    tabLib.MouseButton1Click:Connect(function() setView("lib") end)
+    tabMy.MouseButton1Click:Connect(function() setView("my") end)
     tabSearch.MouseButton1Click:Connect(function() setView("search") end)
     tabQueue.MouseButton1Click:Connect(function() setView("queue") end)
     tabAccess.MouseButton1Click:Connect(function() setView("access") end)
@@ -15479,10 +15742,12 @@ pcall(function()
     -- ---------------- open / close + header button ----------------
     local function openPanel()
         if not canUse() then return end
-        if isOwner() then
-            tabAccess.Visible = true; liveChip.Position = UDim2.fromOffset(266, 2)
-        else
-            tabAccess.Visible = false; liveChip.Position = UDim2.fromOffset(204, 2)
+        tabAccess.Visible = isOwner()
+        do
+            local x = 30
+            for _, b in ipairs({ tabSearch, tabLib, tabMy, tabQueue, tabAccess, liveChip }) do
+                if b.Visible then b.Position = UDim2.fromOffset(x, 2); x = x + b.Size.X.Offset + 4 end
+            end
         end
         paintLive()
         panel.Visible = true
