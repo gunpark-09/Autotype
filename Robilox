@@ -11226,7 +11226,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V15 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V20 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -14807,4 +14807,1208 @@ pcall(function()
     end
     UI.gui.DescendantAdded:Connect(function(inst) if inst:IsA("ImageLabel") then task.defer(consider, inst) end end)
     for _, d in ipairs(UI.gui:GetDescendants()) do if d:IsA("ImageLabel") then consider(d) end end
+end)
+
+-- =========================================================
+-- 🎧 TXR MUSIC ENGINE (Spotify-style, plays ONLY inside this script on YOUR client)
+-- Sources: Audius (full tracks), Jamendo (full tracks), Deezer (30s previews) + any direct mp3/ogg link.
+-- Owner sees the button, can grant live access to others, and can broadcast "listen along".
+-- =========================================================
+pcall(function()
+    local M = {}
+    S.Music = M
+    local me = lp.Name:lower()
+    local SS = game:GetService("SoundService")
+    local FOLDER = "TXR_Music"
+    pcall(function() S.makeFolder(FOLDER) end)
+    local ACC_FILE = FOLDER .. "/access_" .. tostring(lp.UserId) .. ".json"
+    local GREEN, BG, ROW = rgb(30, 215, 96), rgb(14, 14, 16), rgb(30, 30, 34)
+
+    M.allowed, M.granted = {}, {}
+    M.queue, M.idx, M.cur = {}, 0, nil
+    M.shuffle, M.rep, M.vol = false, 0, 0.8
+    M.live, M.liveMode, M.follow = false, 0, true
+    M.token, M.view = 0, "search"
+    M.results = {}
+
+    local function isOwner() return isVerifiedOwner(me, lp.UserId) end
+    local function canUse() return isOwner() or M.allowed[me] == true end
+
+    pcall(function() local old = SS:FindFirstChild("TXR_MusicPlayer"); if old then old:Destroy() end end)
+    local snd = Instance.new("Sound")
+    snd.Name = "TXR_MusicPlayer"; snd.Volume = M.vol; snd.Looped = false; snd.PlaybackSpeed = 1
+    snd.Parent = SS
+
+    pcall(function()
+        if S.isF(ACC_FILE) then
+            local d = Svc.Http:JSONDecode(S.readF(ACC_FILE))
+            if type(d) == "table" and type(d.list) == "table" then for _, n in ipairs(d.list) do M.granted[tostring(n):lower()] = true end end
+        end
+    end)
+
+    -- ---------------- network helpers ----------------
+    local function post(msg)
+        task.spawn(function()
+            if not S.req then return end
+            pcall(function()
+                S.req({ Url = S.SERVER_URL .. "/send", Method = "POST", Headers = { ["Content-Type"] = "application/json", ["User-Agent"] = "Roblox/WinInet" },
+                    Body = Svc.Http:JSONEncode({ user = lp.Name .. "::" .. lp.DisplayName, msg = msg, jobId = game.JobId, hidden = true }) })
+            end)
+        end)
+    end
+    local function get(url)
+        for _ = 1, 2 do
+            local ok, res = pcall(function() return S.req({ Url = url, Method = "GET", Headers = { ["User-Agent"] = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36" } }) end)
+            if ok and res and (res.StatusCode == 200 or res.Status == 200) and res.Body and #res.Body > 0 then return res.Body end
+            task.wait(0.4)
+        end
+        return nil
+    end
+    local function jget(url)
+        local b = get(url)
+        if not b then return nil end
+        local ok, d = pcall(function() return Svc.Http:JSONDecode(b) end)
+        return ok and d or nil
+    end
+    local UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36"
+    local function hdr(res, name)
+        if res and type(res.Headers) == "table" then
+            for k, v in pairs(res.Headers) do if tostring(k):lower() == name then return v end end
+        end
+        return nil
+    end
+    local CH = 786432
+    local function rangeGet(url, a, b)
+        local ok, r = pcall(function() return S.req({ Url = url, Method = "GET", Headers = { ["User-Agent"] = UA, ["Range"] = "bytes=" .. a .. "-" .. b } }) end)
+        if ok and r then return r end
+        return nil
+    end
+    -- parallel ranged download (falls back to a normal GET when the host ignores Range)
+    local function fastGet(url, onProg, onHead)
+        local r = rangeGet(url, 0, CH * (onHead and 2 or 1) - 1)
+        if not r then return get(url) end
+        local st = r.StatusCode or r.Status
+        if st == 206 and r.Body then
+            local cr = hdr(r, "content-range")
+            local total = cr and tonumber(tostring(cr):match("/(%d+)"))
+            if not total then return get(url) end
+            if total <= #r.Body then return r.Body end
+            local n = math.ceil(total / CH)
+            local parts, done, fail = {}, 0, false
+            local hc = math.ceil(#r.Body / CH)
+            for i = 1, hc do parts[i] = r.Body:sub((i - 1) * CH + 1, i * CH) end
+            local nextI = hc + 1
+            done = hc
+            if onHead and total > 2200000 then pcall(onHead, r.Body, total) end
+            for _ = 1, math.min(6, n - hc) do
+                task.spawn(function()
+                    while not fail do
+                        local i = nextI
+                        if i > n then break end
+                        nextI = i + 1
+                        local a, b = (i - 1) * CH, math.min(total - 1, i * CH - 1)
+                        local body
+                        for _ = 1, 3 do
+                            local rr = rangeGet(url, a, b)
+                            if rr and (rr.StatusCode == 206 or rr.Status == 206) and rr.Body and #rr.Body == b - a + 1 then body = rr.Body; break end
+                            task.wait(0.25)
+                        end
+                        if body then parts[i] = body; done = done + 1; if onProg then onProg(math.floor(done * 100 / n)) end else fail = true end
+                    end
+                end)
+            end
+            local t0 = tick()
+            while done < n and not fail and tick() - t0 < 90 do task.wait(0.05) end
+            if fail or done < n then return get(url) end
+            return table.concat(parts)
+        elseif st == 200 and r.Body and #r.Body > 0 then
+            return r.Body
+        end
+        return get(url)
+    end
+    M.diag = {}
+    local function enc(s) return Svc.Http:UrlEncode(s) end
+    local function clean(s) return (tostring(s or ""):gsub("[|\r\n]", " ")) end
+
+    -- ---------------- providers ----------------
+    local function sAudius(q)
+        local url = (q and q ~= "") and ("https://api.audius.co/v1/tracks/search?query=" .. enc(q) .. "&app_name=TXR&limit=15")
+            or "https://api.audius.co/v1/tracks/trending?app_name=TXR&limit=15"
+        local j, out = jget(url), {}
+        M.diag.au = j and "ok" or "no reply"
+        local arr = j and j.data
+        if arr and arr.tracks then arr = arr.tracks end
+        if type(arr) == "table" then
+            for _, t in ipairs(arr) do
+                if t.id and t.is_streamable ~= false then
+                    local art = type(t.artwork) == "table" and (t.artwork["480x480"] or t.artwork["150x150"] or t.artwork["1000x1000"]) or nil
+                    table.insert(out, { src = "au", id = tostring(t.id), title = clean(t.title), artist = clean(t.user and t.user.name), cover = art, dur = tonumber(t.duration) or 0,
+                        url = "https://api.audius.co/v1/tracks/" .. tostring(t.id) .. "/stream?app_name=TXR", full = true })
+                end
+            end
+        end
+        return out
+    end
+    local function sJamendo(q)
+        local url = "https://api.jamendo.com/v3.0/tracks/?client_id=709fa152&format=json&limit=15&audioformat=mp32&imagesize=300"
+            .. ((q and q ~= "") and ("&search=" .. enc(q)) or "&order=popularity_week")
+        local j, out = jget(url), {}
+        M.diag.jm = j and "ok" or "no reply"
+        if j and type(j.results) == "table" then
+            for _, t in ipairs(j.results) do
+                if t.audio and t.audio ~= "" then
+                    table.insert(out, { src = "jm", id = tostring(t.id), title = clean(t.name), artist = clean(t.artist_name), cover = t.image, dur = tonumber(t.duration) or 0, url = t.audio, full = true })
+                end
+            end
+        end
+        return out
+    end
+    local function sDeezer(q)
+        local url = (q and q ~= "") and ("https://api.deezer.com/search?q=" .. enc(q) .. "&limit=15") or "https://api.deezer.com/chart/0/tracks?limit=15"
+        local j, out = jget(url), {}
+        M.diag.dz = j and (j.error and "limit" or "ok") or "no reply"
+        if j and type(j.data) == "table" then
+            for _, t in ipairs(j.data) do
+                if t.preview and t.preview ~= "" then
+                    table.insert(out, { src = "dz", id = tostring(t.id), title = clean(t.title), artist = clean(t.artist and t.artist.name), cover = t.album and (t.album.cover_medium or t.album.cover), dur = 30, url = t.preview, full = false })
+                end
+            end
+        end
+        return out
+    end
+    local function searchAll(q, cb)
+        local res, done = { {}, {}, {} }, 0
+        local fns = { sAudius, sJamendo, sDeezer }
+        for i, fn in ipairs(fns) do
+            task.spawn(function()
+                local ok, r = pcall(fn, q)
+                res[i] = ok and r or {}
+                done = done + 1
+            end)
+        end
+        task.spawn(function()
+            local t0 = tick()
+            while done < 3 and tick() - t0 < 12 do task.wait(0.05) end
+            local merged, seen = {}, {}
+            for n = 1, 15 do
+                for i = 1, 3 do
+                    local t = res[i][n]
+                    if t then
+                        local k = (t.title .. t.artist):lower()
+                        if not seen[k] then seen[k] = true; table.insert(merged, t) end
+                    end
+                end
+            end
+            if #merged == 0 and not (q == "__retry__") then
+                task.wait(1.2)
+                local again = {}
+                for i, fn in ipairs(fns) do local ok, r = pcall(fn, q); if ok and r then for _, t in ipairs(r) do table.insert(again, t) end end end
+                merged = again
+            end
+            cb(merged)
+        end)
+    end
+
+    -- ---------------- player core ----------------
+    local function fileFor(tr) return FOLDER .. "/" .. tr.src .. "_" .. (tostring(tr.id):gsub("[^%w]", "")) .. ".mp3" end
+    local function ensureFile(tr, onProg, onHead)
+        if tr.url and tostring(tr.url):match("^rbxassetid://") then return tr.url end
+        local path = fileFor(tr)
+        if S.isF(path) then return path end
+        if tr.src == "url" then path = FOLDER .. "/u_" .. tostring(#tr.url) .. "_" .. tostring(tr.id) .. (tr.url:lower():find("%.ogg") and ".ogg" or ".mp3") end
+        local body = fastGet(tr.url, onProg, onHead)
+        if body and #body > 4000 then
+            pcall(function() S.writeF(path, body) end)
+            if S.isF(path) then return path end
+        end
+        return nil
+    end
+    local ui = {}
+    local function fmt(s) s = math.max(0, math.floor(s or 0)); return string.format("%d:%02d", s // 60, s % 60) end
+    local function setStatus(t) if ui.status then ui.status.Text = t end end
+    local refreshNow, refreshRows
+
+    local function livePacket(state, pos)
+        if not (M.live and isOwner()) then return end
+        local tr = M.cur
+        if (state == "play" or state == "pre") and tr then
+            post("__MNOW__:" .. state .. "|" .. os.time() .. "|" .. string.format("%.1f", pos or 0) .. "|" .. tr.src .. "|" .. clean(tr.id) .. "|" .. (tr.dur or 0) .. "|" .. clean(tr.url) .. "|" .. clean(tr.cover or "") .. "|" .. clean(tr.title) .. "|" .. clean(tr.artist) .. "|" .. (M.liveMode == 2 and "A" or "S") .. "|" .. game.JobId)
+        else
+            post("__MNOW__:" .. state .. "|" .. os.time() .. "|" .. string.format("%.1f", pos or 0))
+        end
+    end
+
+    function M.stop()
+        M.token = M.token + 1
+        pcall(function() snd:Stop() end)
+        M.cur = nil
+        if refreshNow then refreshNow() end
+        livePacket("stop", 0)
+    end
+    function M.play(tr, startPos, fromRemote)
+        M.token = M.token + 1
+        local my = M.token
+        M.cur = tr
+        M.partial, M.waitingFull = false, false
+        pcall(function() snd:Stop(); snd.SoundId = "" end)
+        M.buffering = true
+        setStatus("Loading...")
+        if not fromRemote then livePacket("pre", 0) end
+        if refreshNow then refreshNow() end
+        if refreshRows then refreshRows() end
+        task.spawn(function()
+            local function begin(asset, isRbx)
+                pcall(function() snd:Stop() end)
+                snd.SoundId = asset
+                local t0 = tick()
+                while not snd.IsLoaded and tick() - t0 < (isRbx and 6 or 14) and my == M.token do task.wait(0.03) end
+                if my ~= M.token or not snd.IsLoaded then return false end
+                snd.TimePosition = math.max(0, startPos or 0)
+                snd.Volume = M.vol
+                snd:Play()
+                M.buffering = false
+                return true
+            end
+            local function afterStart()
+                if M.trim then task.spawn(M.trim) end
+                if refreshNow then refreshNow() end
+                task.spawn(function()   -- prefetch the next songs so they start instantly
+                    for k = 1, 2 do
+                        local nx = M.queue[M.idx + k]
+                        if nx and nx.url and my == M.token then pcall(ensureFile, nx) end
+                    end
+                end)
+            end
+            local partialStarting, partialOk = false, false
+            local path = ensureFile(tr,
+                function(p) if my == M.token and not partialOk then setStatus("Loading " .. p .. "%") end end,
+                function(head, total)
+                    if my ~= M.token then return end
+                    partialStarting = true
+                    task.spawn(function()
+                        local pp = (fileFor(tr):gsub("%.mp3$", ".part.mp3"))
+                        pcall(function() S.writeF(pp, head) end)
+                        local ok, a = pcall(function() return S.getCustomAsset(pp) end)
+                        if ok and a and my == M.token and begin(a, false) then
+                            partialOk = true
+                            M.partial = true
+                            M.partialLen = snd.TimeLength
+                            setStatus("Playing  •  streaming the rest...")
+                            if not fromRemote then livePacket("play", startPos or 0) end
+                            afterStart()
+                        end
+                        partialStarting = false
+                    end)
+                end)
+            if my ~= M.token then return end
+            while partialStarting and my == M.token do task.wait(0.03) end
+            if my ~= M.token then return end
+            local asset
+            local isRbx = path and tostring(path):match("^rbxassetid://") ~= nil
+            if isRbx then asset = path
+            elseif path then local ok, a = pcall(function() return S.getCustomAsset(path) end); if ok then asset = a end end
+            if partialOk then
+                if asset then   -- hot-swap partial -> full file at the same position
+                    local pos = M.waitingFull and math.max(0, (M.partialLen or 0) - 0.3) or snd.TimePosition
+                    local wasPlaying = snd.IsPlaying or M.waitingFull
+                    snd.SoundId = asset
+                    local t0 = tick()
+                    while not snd.IsLoaded and tick() - t0 < 14 and my == M.token do task.wait(0.03) end
+                    if my ~= M.token then return end
+                    pcall(function() snd.TimePosition = math.min(pos, math.max(0, snd.TimeLength - 0.3)) end)
+                    if wasPlaying then snd:Play() end
+                end
+                M.partial, M.waitingFull = false, false
+                setStatus("Playing  •  full track")
+                return
+            end
+            if not asset then
+                setStatus("Could not load - skipping")
+                task.wait(1.2)
+                if my == M.token and not fromRemote then M.next(true) end
+                return
+            end
+            if not begin(asset, isRbx) then
+                if my ~= M.token then return end
+                setStatus(isRbx and "This Roblox audio is private / blocked - skipping" or "Load timeout - skipping")
+                task.wait(1)
+                if my == M.token and not fromRemote then M.next(true) end
+                return
+            end
+            setStatus(tr.full and "Playing  •  full track" or "Playing  •  30s preview")
+            if not fromRemote then livePacket("play", startPos or 0) end
+            afterStart()
+        end)
+    end
+    function M.setQueue(list, idx)
+        M.queue = list
+        M.idx = idx
+        M.play(list[idx])
+    end
+    function M.next(auto)
+        local n = #M.queue
+        if n == 0 then return end
+        local ni
+        if M.rep == 2 and auto and M.cur then M.play(M.cur); return end
+        if M.shuffle and n > 1 then
+            repeat ni = math.random(1, n) until ni ~= M.idx
+        else
+            ni = M.idx + 1
+            if ni > n then
+                if M.rep == 1 or not auto then ni = 1 else M.stop(); return end
+            end
+        end
+        M.idx = ni
+        M.play(M.queue[ni])
+    end
+    function M.prev()
+        if snd.TimePosition > 3 or M.idx <= 1 then
+            pcall(function() snd.TimePosition = 0 end)
+            return
+        end
+        M.idx = M.idx - 1
+        M.play(M.queue[M.idx])
+    end
+    function M.toggle()
+        if not M.cur then return end
+        if snd.IsPlaying then
+            snd:Pause(); livePacket("pause", snd.TimePosition)
+        else
+            snd:Resume(); livePacket("resume", snd.TimePosition)
+        end
+        if refreshNow then refreshNow() end
+    end
+    snd.Ended:Connect(function()
+        if not M.cur then return end
+        if M.partial then M.waitingFull = true; setStatus("Loading the rest...") return end
+        M.next(true)
+    end)
+
+    -- ---------------- UI ----------------
+    local panel = mk("Frame", UI.mainFrame, { Name = "TXRMusicPanel", Size = UDim2.new(1, -16, 1, -54), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 48),
+        BackgroundColor3 = BG, BackgroundTransparency = 0.02, Visible = false, ClipsDescendants = true, ZIndex = 280, Corner = UDim.new(0, 16),
+        Stroke = { Color = GREEN, Thickness = 1.2, Transparency = 0.55 } })
+    local pScale = mk("UIScale", panel, { Scale = 0.9 })
+    mk("UIGradient", panel, { Rotation = 90, Color = ColorSequence.new(rgb(34, 44, 38), rgb(12, 12, 14)) })
+
+    local topRow = mk("Frame", panel, { Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 8), BackgroundTransparency = 1, ZIndex = 281 })
+    mk("TextLabel", topRow, { Size = UDim2.fromOffset(26, 26), BackgroundTransparency = 1, Text = "🎧", TextColor3 = GREEN, Font = Enum.Font.GothamBlack, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 282 })
+    local function chip(parent, text, x, w)
+        local b = mk("TextButton", parent, { Size = UDim2.fromOffset(w, 22), Position = UDim2.fromOffset(x, 2), BackgroundColor3 = ROW, Text = text, TextColor3 = rgb(190, 195, 205), Font = Enum.Font.GothamBold, TextSize = 9.5, AutoButtonColor = false, ZIndex = 282, Corner = UDim.new(1, 0) })
+        return b
+    end
+    local tabSearch = chip(topRow, "SEARCH", 30, 56)
+    local tabInd = chip(topRow, "INDIAN", 90, 52)
+    local tabLib = chip(topRow, "LIBRARY", 146, 56)
+    local tabMy = chip(topRow, "MY IDS", 206, 46)
+    local tabQueue = chip(topRow, "QUEUE", 256, 50)
+    local tabAccess = chip(topRow, "ACCESS", 310, 56)
+    local liveChip = chip(topRow, "LIVE: OFF", 314, 84)
+    local closeBtn = mk("TextButton", topRow, { Size = UDim2.fromOffset(24, 24), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 1), BackgroundColor3 = ROW, Text = "x", TextColor3 = Colors.Danger, Font = Enum.Font.GothamBlack, TextSize = 12, AutoButtonColor = false, ZIndex = 282, Corner = UDim.new(1, 0) })
+
+    local searchWrap = mk("Frame", panel, { Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, 40), BackgroundColor3 = rgb(40, 40, 46), ZIndex = 281, Corner = UDim.new(1, 0) })
+    local box = mk("TextBox", searchWrap, { Size = UDim2.new(1, -76, 1, 0), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1, Text = "", PlaceholderText = "Song / artist, mp3 link, Roblox audio ID, or type: game", PlaceholderColor3 = rgb(140, 145, 155), TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamMedium, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, ZIndex = 282 })
+    local goBtn = mk("TextButton", searchWrap, { Size = UDim2.fromOffset(58, 22), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), BackgroundColor3 = GREEN, Text = "SEARCH", TextColor3 = rgb(0, 0, 0), Font = Enum.Font.GothamBlack, TextSize = 9, AutoButtonColor = false, ZIndex = 282, Corner = UDim.new(1, 0) })
+
+    local list = mk("ScrollingFrame", panel, { Size = UDim2.new(1, -20, 1, -170), Position = UDim2.fromOffset(10, 76), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = GREEN,
+        AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 281 })
+    mk("UIListLayout", list, { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder })
+    mk("UIPadding", list, { PaddingRight = UDim.new(0, 4) })
+
+    -- now playing bar
+    local bar = mk("Frame", panel, { Size = UDim2.new(1, -16, 0, 86), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), BackgroundColor3 = rgb(24, 24, 28), ZIndex = 281, Corner = UDim.new(0, 14) })
+    ui.cover = mk("ImageLabel", bar, { Size = UDim2.fromOffset(56, 56), Position = UDim2.fromOffset(10, 8), BackgroundColor3 = rgb(40, 40, 46), ScaleType = Enum.ScaleType.Crop, ZIndex = 282, Corner = UDim.new(0, 8) })
+    ui.title = mk("TextLabel", bar, { Size = UDim2.new(0, 150, 0, 16), Position = UDim2.fromOffset(72, 10), BackgroundTransparency = 1, Text = "Nothing playing", TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBlack, TextSize = 11.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 282 })
+    ui.artist = mk("TextLabel", bar, { Size = UDim2.new(0, 150, 0, 14), Position = UDim2.fromOffset(72, 27), BackgroundTransparency = 1, Text = "Search a song and tap it", TextColor3 = rgb(160, 165, 175), Font = Enum.Font.GothamMedium, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 282 })
+    ui.status = mk("TextLabel", bar, { Size = UDim2.new(0, 150, 0, 12), Position = UDim2.fromOffset(72, 44), BackgroundTransparency = 1, Text = "", TextColor3 = GREEN, Font = Enum.Font.GothamBold, TextSize = 8.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 282 })
+
+    liveChip.Parent = bar
+    liveChip.Size = UDim2.fromOffset(86, 18)
+    liveChip.Position = UDim2.fromOffset(72, 62)
+    liveChip.ZIndex = 284
+    local function cbtn(x, text, size)
+        return mk("TextButton", bar, { Size = UDim2.fromOffset(size or 28, size or 28), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0, x, 0, 8), BackgroundTransparency = 1, Text = text, TextSize = 15, Font = Enum.Font.GothamBold, TextColor3 = rgb(255, 255, 255), AutoButtonColor = false, ZIndex = 283 })
+    end
+    local cx = 270
+    local bShuf, bPrev = cbtn(cx - 82, "🔀"), cbtn(cx - 44, "⏮️")
+    local bPlay = mk("TextButton", bar, { Size = UDim2.fromOffset(34, 34), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0, cx, 0, 5), BackgroundColor3 = rgb(255, 255, 255), Text = "▶️", TextSize = 15, Font = Enum.Font.GothamBold, TextColor3 = rgb(0, 0, 0), AutoButtonColor = false, ZIndex = 283, Corner = UDim.new(1, 0) })
+    local bNext, bRep = cbtn(cx + 44, "⏭️"), cbtn(cx + 82, "🔁")
+    bShuf.TextTransparency = 0.6; bRep.TextTransparency = 0.6
+
+    local tCur = mk("TextLabel", bar, { Size = UDim2.fromOffset(30, 12), Position = UDim2.fromOffset(cx - 128, 50), BackgroundTransparency = 1, Text = "0:00", TextColor3 = rgb(160, 165, 175), Font = Enum.Font.GothamMedium, TextSize = 8.5, ZIndex = 282 })
+    local tEnd = mk("TextLabel", bar, { Size = UDim2.fromOffset(30, 12), Position = UDim2.fromOffset(cx + 98, 50), BackgroundTransparency = 1, Text = "0:00", TextColor3 = rgb(160, 165, 175), Font = Enum.Font.GothamMedium, TextSize = 8.5, ZIndex = 282 })
+    local seekHit = mk("TextButton", bar, { Size = UDim2.fromOffset(196, 16), Position = UDim2.fromOffset(cx - 98, 48), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 284 })
+    local seekBg = mk("Frame", seekHit, { Size = UDim2.new(1, 0, 0, 4), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), BackgroundColor3 = rgb(80, 80, 88), ZIndex = 284, Corner = UDim.new(1, 0) })
+    local seekFill = mk("Frame", seekBg, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = GREEN, ZIndex = 285, Corner = UDim.new(1, 0) })
+    local seekKnob = mk("Frame", seekFill, { Size = UDim2.fromOffset(10, 10), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(1, 0.5), BackgroundColor3 = rgb(255, 255, 255), ZIndex = 286, Corner = UDim.new(1, 0) })
+
+    mk("TextLabel", bar, { Size = UDim2.fromOffset(20, 16), Position = UDim2.new(1, -112, 0, 62), BackgroundTransparency = 1, Text = "🔊", TextSize = 11, ZIndex = 283 })
+    local volHit = mk("TextButton", bar, { Size = UDim2.fromOffset(78, 16), Position = UDim2.new(1, -90, 0, 62), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 284 })
+    local volBg = mk("Frame", volHit, { Size = UDim2.new(1, 0, 0, 4), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), BackgroundColor3 = rgb(80, 80, 88), ZIndex = 284, Corner = UDim.new(1, 0) })
+    local volFill = mk("Frame", volBg, { Size = UDim2.fromScale(M.vol / 1.5, 1), BackgroundColor3 = GREEN, ZIndex = 285, Corner = UDim.new(1, 0) })
+
+    local drag
+    seekHit.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = "seek" end end)
+    volHit.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = "vol" end end)
+    local function dragApply(x)
+        if drag == "seek" and M.cur and snd.TimeLength > 0 then
+            local a = math.clamp((x - seekBg.AbsolutePosition.X) / math.max(1, seekBg.AbsoluteSize.X), 0, 1)
+            seekFill.Size = UDim2.fromScale(a, 1)
+            ui.seekTo = a * snd.TimeLength
+        elseif drag == "vol" then
+            local a = math.clamp((x - volBg.AbsolutePosition.X) / math.max(1, volBg.AbsoluteSize.X), 0, 1)
+            volFill.Size = UDim2.fromScale(a, 1)
+            M.vol = a * 1.5
+            snd.Volume = M.vol
+        end
+    end
+    seekHit.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragApply(i.Position.X) end end)
+    volHit.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragApply(i.Position.X) end end)
+    Svc.UIS.InputChanged:Connect(function(i)
+        if drag and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then dragApply(i.Position.X) end
+    end)
+    Svc.UIS.InputEnded:Connect(function(i)
+        if drag and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then
+            if drag == "seek" and ui.seekTo then
+                pcall(function() snd.TimePosition = ui.seekTo end)
+                livePacket(snd.IsPlaying and "resume" or "pause", ui.seekTo)
+                ui.seekTo = nil
+            end
+            drag = nil
+        end
+    end)
+
+    -- ---------------- list rendering ----------------
+    local function clearList() for _, c in ipairs(list:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end end
+    local function note(text)
+        clearList()
+        mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, Text = text, TextColor3 = rgb(150, 155, 165), Font = Enum.Font.GothamMedium, TextSize = 11, TextWrapped = true, ZIndex = 282 })
+    end
+    local function trackRow(tr, order, onClick, showAdd)
+        local isCur = M.cur and M.cur.src == tr.src and M.cur.id == tr.id
+        local row = mk("TextButton", list, { Name = "Row", Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = isCur and rgb(36, 52, 42) or ROW, BackgroundTransparency = 0.1, Text = "", AutoButtonColor = false, LayoutOrder = order, ZIndex = 282, Corner = UDim.new(0, 10) })
+        row:SetAttribute("TXRTrack", tr.src .. tr.id)
+        local img = mk("ImageLabel", row, { Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = rgb(44, 44, 50), ScaleType = Enum.ScaleType.Crop, ZIndex = 283, Corner = UDim.new(0, 6) })
+        if tr.cover and tr.cover ~= "" then loadWebImageAsync(tr.cover, img) end
+        mk("TextLabel", row, { Size = UDim2.new(1, -150, 0, 16), Position = UDim2.fromOffset(52, 8), BackgroundTransparency = 1, Text = tr.title, TextColor3 = isCur and GREEN or rgb(255, 255, 255), Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 283 })
+        mk("TextLabel", row, { Size = UDim2.new(1, -150, 0, 14), Position = UDim2.fromOffset(52, 26), BackgroundTransparency = 1, Text = tr.artist .. ((tr.dur or 0) > 0 and ("  •  " .. fmt(tr.dur)) or ""), TextColor3 = rgb(160, 165, 175), Font = Enum.Font.GothamMedium, TextSize = 9.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 283 })
+        mk("TextLabel", row, { Size = UDim2.fromOffset(40, 16), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, showAdd and -40 or -10, 0.5, 0), BackgroundColor3 = tr.full and GREEN or rgb(90, 90, 100), Text = tr.full and "FULL" or "30s", TextColor3 = tr.full and rgb(0, 0, 0) or rgb(255, 255, 255), Font = Enum.Font.GothamBlack, TextSize = 8, ZIndex = 283, Corner = UDim.new(1, 0) })
+        if showAdd then
+            local ab = mk("TextButton", row, { Size = UDim2.fromOffset(24, 24), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), BackgroundTransparency = 1, Text = "+", TextColor3 = GREEN, Font = Enum.Font.GothamBlack, TextSize = 18, AutoButtonColor = false, ZIndex = 285 })
+            ab.MouseButton1Click:Connect(function()
+                table.insert(M.queue, tr)
+                if M.idx == 0 then M.idx = 1; M.play(M.queue[1]) end
+                ab.Text = "ok"; task.delay(0.8, function() if ab.Parent then ab.Text = "+" end end)
+            end)
+        end
+        row.MouseButton1Click:Connect(onClick)
+        return row
+    end
+    local function renderResults()
+        clearList()
+        if #M.results == 0 then note("No results. Try another name.") return end
+        for i, tr in ipairs(M.results) do
+            trackRow(tr, i, function() M.setQueue(M.results, i) end, true)
+        end
+    end
+    local function renderQueue()
+        clearList()
+        if #M.queue == 0 then note("Queue is empty. Tap a song or press + to add.") return end
+        for i, tr in ipairs(M.queue) do
+            trackRow(tr, i, function() M.idx = i; M.play(tr) end, false)
+        end
+    end
+    local function renderAccess()
+        clearList()
+        if not isOwner() then note("Only the owner can give music access.") return end
+        mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, Text = "Give players live access to the Music button (they can also listen along when LIVE is on).", TextColor3 = rgb(160, 165, 175), Font = Enum.Font.GothamMedium, TextSize = 9.5, TextWrapped = true, ZIndex = 282, LayoutOrder = 0 })
+        local n = 0
+        for _, p in ipairs(Svc.Players:GetPlayers()) do
+            if p ~= lp then
+                n = n + 1
+                local low = p.Name:lower()
+                local row = mk("Frame", list, { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = ROW, BackgroundTransparency = 0.1, LayoutOrder = n, ZIndex = 282, Corner = UDim.new(0, 10) })
+                mk("ImageLabel", row, { Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = rgb(44, 44, 50), Image = string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=60&h=60", p.UserId), ZIndex = 283, Corner = UDim.new(1, 0) })
+                mk("TextLabel", row, { Size = UDim2.new(1, -130, 1, 0), Position = UDim2.fromOffset(42, 0), BackgroundTransparency = 1, Text = p.DisplayName .. "  @" .. p.Name, TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBold, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 283 })
+                local tg = mk("TextButton", row, { Size = UDim2.fromOffset(72, 24), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), BackgroundColor3 = M.granted[low] and Colors.Danger or GREEN, Text = M.granted[low] and "REMOVE" or "GIVE", TextColor3 = rgb(0, 0, 0), Font = Enum.Font.GothamBlack, TextSize = 9, AutoButtonColor = false, ZIndex = 283, Corner = UDim.new(1, 0) })
+                tg.MouseButton1Click:Connect(function()
+                    M.granted[low] = (not M.granted[low]) or nil
+                    M.saveAccess(); M.broadcastAccess()
+                    renderAccess()
+                end)
+            end
+        end
+        if n == 0 then note("No other players in this server right now.") end
+    end
+
+    -- =====================================================================
+    -- 📚 ROBLOX ID LIBRARY (live from robloxden.com) + MY IDS (your own custom IDs)
+    -- =====================================================================
+    local MS = game:GetService("MarketplaceService")
+    local LIBFILE = FOLDER .. "/lib_index_v1.json"
+    local MYFILE = FOLDER .. "/my_ids_" .. tostring(lp.UserId) .. ".json"
+    local LIB = { list = {}, ids = {}, pages = {}, page = 1, maxPage = 248, q = "", results = {}, crawling = false, done = 0 }
+    M.LIB = LIB
+    M.myids = {}
+    pcall(function()
+        if S.isF(LIBFILE) then
+            local d = Svc.Http:JSONDecode(S.readF(LIBFILE))
+            if type(d) == "table" and type(d.list) == "table" then
+                LIB.list = d.list
+                for _, e in ipairs(d.list) do LIB.ids[e.id] = true end
+                LIB.done = tonumber(d.done) or 0
+            end
+        end
+        if S.isF(MYFILE) then
+            local d = Svc.Http:JSONDecode(S.readF(MYFILE))
+            if type(d) == "table" and type(d.ids) == "table" then M.myids = d.ids end
+        end
+    end)
+    local function saveLib() pcall(function() S.writeF(LIBFILE, Svc.Http:JSONEncode({ list = LIB.list, done = LIB.done })) end) end
+    local function saveMy() pcall(function() S.writeF(MYFILE, Svc.Http:JSONEncode({ ids = M.myids })) end) end
+    local function unesc(t)
+        t = t:gsub("&amp;", "&"):gsub("&#x27;", "'"):gsub("&#39;", "'"):gsub("&quot;", '"'):gsub("&lt;", "<"):gsub("&gt;", ">")
+        return (t:gsub("^%s+", ""):gsub("%s+$", ""))
+    end
+    local function isNoise(t)
+        return t == "Copy" or t == "Copied!" or t == "Listen on Roblox" or t:match("^Show %d+ Matching") ~= nil
+            or t:match("^%d+:%d+$") ~= nil or t:match("^[%d%.…]+$") ~= nil
+    end
+    local function durSec(d) local m, sec = tostring(d or ""):match("^(%d+):(%d+)$"); return m and (tonumber(m) * 60 + tonumber(sec)) or 0 end
+    local function parseEntries(html)
+        local out, seenId = {}, {}
+        local pos, prevEnd = 1, 1
+        while true do
+            local a, b, id = html:find("roblox%.com/library/(%d+)", pos)
+            if not a then break end
+            pos = b + 1
+            local seg = html:sub(math.max(prevEnd, a - 3500), a - 1)
+            prevEnd = b + 1
+            seg = seg:gsub("<script.-</script>", ""):gsub("<style.-</style>", "")
+            local kept, dur = {}, nil
+            for txt in seg:gmatch(">([^<]+)<") do
+                txt = unesc(txt)
+                if txt ~= "" then
+                    if txt:match("^%d+:%d+$") then dur = txt end
+                    if not isNoise(txt) then kept[#kept + 1] = txt end
+                end
+            end
+            if #id >= 5 and not seenId[id] then
+                seenId[id] = true
+                table.insert(out, { id = id, n = kept[#kept - 1] or kept[#kept] or ("Song " .. id), a = (#kept >= 2) and kept[#kept] or "", d = dur })
+            end
+        end
+        return out
+    end
+    local function mergeEntries(es)
+        for _, e in ipairs(es) do
+            if not LIB.ids[e.id] then LIB.ids[e.id] = true; table.insert(LIB.list, e) end
+        end
+    end
+    local function getPage(n)
+        if LIB.pages[n] then return LIB.pages[n] end
+        local html = get("https://robloxden.com/music-codes" .. (n > 1 and ("/" .. n) or ""))
+        if not html then return nil end
+        local es = parseEntries(html)
+        if #es > 0 then LIB.pages[n] = es; mergeEntries(es) end
+        return #es > 0 and es or nil
+    end
+    local function startCrawl()
+        if LIB.crawling then return end
+        LIB.crawling = true
+        task.spawn(function()
+            local nextP, finished = 1, 0
+            for _ = 1, 3 do
+                task.spawn(function()
+                    while true do
+                        local n = nextP
+                        if n > LIB.maxPage then break end
+                        nextP = n + 1
+                        pcall(getPage, n)
+                        LIB.done = math.max(LIB.done, n)
+                        if n % 25 == 0 then saveLib() end
+                        task.wait(0.3)
+                    end
+                    finished = finished + 1
+                end)
+            end
+            local t0 = tick()
+            while finished < 3 and tick() - t0 < 600 do task.wait(0.5) end
+            saveLib()
+            LIB.crawling = false
+        end)
+    end
+    -- authoritative names from Roblox itself (throttled)
+    local infoQ, infoBusy = {}, 0
+    local function pumpInfo()
+        while infoBusy < 3 and #infoQ > 0 do
+            local it = table.remove(infoQ, 1)
+            infoBusy = infoBusy + 1
+            task.spawn(function()
+                local ok, info = pcall(function() return MS:GetProductInfo(tonumber(it.e.id)) end)
+                if ok and type(info) == "table" then
+                    it.e.rn = clean(info.Name)
+                    it.e.ra = clean(info.Creator and info.Creator.Name or "")
+                    it.e.notAudio = (info.AssetTypeId ~= nil and info.AssetTypeId ~= 3) or nil
+                end
+                infoBusy = infoBusy - 1
+                pcall(it.cb, it.e)
+                pumpInfo()
+            end)
+        end
+    end
+    local function resolveInfo(e, cb)
+        if e.rn then pcall(cb, e); return end
+        table.insert(infoQ, { e = e, cb = cb })
+        pumpInfo()
+    end
+    local function entryTrack(e)
+        return { src = "rb", id = e.id, title = e.rn or e.n or ("Roblox audio " .. e.id), artist = e.ra or e.a or "Roblox library", url = "rbxassetid://" .. e.id, dur = durSec(e.d), full = true }
+    end
+    local function idRow(e, order, entries, idx, extra)
+        local row = mk("TextButton", list, { Name = "Row", Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = ROW, BackgroundTransparency = 0.1, Text = "", AutoButtonColor = false, LayoutOrder = order, ZIndex = 282, Corner = UDim.new(0, 10) })
+        mk("TextLabel", row, { Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = rgb(44, 44, 50), Text = "🎵", TextSize = 16, ZIndex = 283, Corner = UDim.new(0, 6) })
+        local tl = mk("TextLabel", row, { Size = UDim2.new(1, -150, 0, 16), Position = UDim2.fromOffset(52, 7), BackgroundTransparency = 1, Text = e.rn or e.n or "?", TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 283 })
+        local sl = mk("TextLabel", row, { Size = UDim2.new(1, -150, 0, 14), Position = UDim2.fromOffset(52, 24), BackgroundTransparency = 1, Text = (e.ra or e.a or "") .. "  •  ID " .. e.id, TextColor3 = rgb(160, 165, 175), Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 283 })
+        mk("TextLabel", row, { Size = UDim2.fromOffset(38, 16), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, extra and -40 or -10, 0.5, 0), BackgroundColor3 = rgb(60, 60, 70), Text = e.d or "ID", TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBlack, TextSize = 8, ZIndex = 283, Corner = UDim.new(1, 0) })
+        if extra then
+            local xb = mk("TextButton", row, { Size = UDim2.fromOffset(24, 24), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), BackgroundTransparency = 1, Text = extra.glyph, TextColor3 = extra.color, Font = Enum.Font.GothamBlack, TextSize = 14, AutoButtonColor = false, ZIndex = 285 })
+            xb.MouseButton1Click:Connect(function() extra.fn(e, xb) end)
+        end
+        resolveInfo(e, function(ee)
+            if tl.Parent then
+                tl.Text = ee.rn or ee.n or "?"
+                sl.Text = (ee.ra ~= "" and ee.ra or ee.a or "") .. "  •  ID " .. ee.id .. (ee.notAudio and "  •  not audio" or "")
+            end
+        end)
+        row.MouseButton1Click:Connect(function()
+            local tracks = {}
+            for i2, ee in ipairs(entries) do tracks[i2] = entryTrack(ee) end
+            M.setQueue(tracks, idx)
+        end)
+        return row
+    end
+    local function addMy(id, name)
+        for _, e in ipairs(M.myids) do if e.id == id then return end end
+        table.insert(M.myids, 1, { id = id, n = (name ~= "" and name) or nil, a = "My ID" })
+        saveMy()
+    end
+    local renderLib, renderMy
+    local function libStatus(order)
+        mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, LayoutOrder = order, Text = "Roblox ID library  •  indexed " .. #LIB.list .. " songs (" .. math.min(LIB.done, LIB.maxPage) .. "/" .. LIB.maxPage .. " pages)  •  tap to play, ★ to save", TextColor3 = GREEN, Font = Enum.Font.GothamMedium, TextSize = 8.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 282 })
+    end
+    function renderLib()
+        clearList()
+        if not LIB.crawling and (LIB.done or 0) < LIB.maxPage then startCrawl() end
+        local data = (LIB.q ~= "") and LIB.results or LIB.pages[LIB.page]
+        if not data then
+            note("Loading library page " .. LIB.page .. "...")
+            task.spawn(function()
+                local es = getPage(LIB.page)
+                if M.view == "lib" and LIB.q == "" then if es then renderLib() else note("Could not load robloxden.com (check executor HTTP).") end end
+            end)
+            return
+        end
+        libStatus(0)
+        if #data == 0 then note("No match in the index yet. It is still indexing - try again in a minute, or type an artist name / an ID.") return end
+        for i, e in ipairs(data) do
+            idRow(e, i, data, i, { glyph = "★", color = rgb(255, 205, 60), fn = function(ee, b) addMy(ee.id, ee.rn or ee.n or ""); b.Text = "✓"; task.delay(1, function() if b.Parent then b.Text = "★" end end) end })
+        end
+        if LIB.q == "" then
+            local pg = mk("Frame", list, { Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1, LayoutOrder = 9999, ZIndex = 282 })
+            local function pbtn(text, x, fn)
+                local b = mk("TextButton", pg, { Size = UDim2.fromOffset(70, 24), Position = UDim2.new(0.5, x, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = ROW, Text = text, TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBold, TextSize = 10, AutoButtonColor = false, ZIndex = 283, Corner = UDim.new(1, 0) })
+                b.MouseButton1Click:Connect(fn)
+            end
+            pbtn("< PREV", -90, function() LIB.page = math.max(1, LIB.page - 1); renderLib() end)
+            mk("TextLabel", pg, { Size = UDim2.fromOffset(90, 24), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Text = "Page " .. LIB.page .. " / " .. LIB.maxPage, TextColor3 = rgb(200, 205, 215), Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 283 })
+            pbtn("NEXT >", 90, function() LIB.page = math.min(LIB.maxPage, LIB.page + 1); renderLib() end)
+        end
+    end
+    local function libSearch(q)
+        q = (q or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        LIB.q = q
+        if q == "" then renderLib() return end
+        local rid = q:match("^(%d%d%d%d%d+)$") or q:match("/library/(%d+)") or q:match("^rbxassetid://(%d+)")
+        if rid then
+            local e = { id = rid, a = "Roblox library" }
+            LIB.results = { e }
+            renderLib()
+            return
+        end
+        local toks = {}
+        for t in q:lower():gmatch("%S+") do table.insert(toks, t) end
+        local res = {}
+        for _, e in ipairs(LIB.list) do
+            local hay = ((e.rn or e.n or "") .. " " .. (e.ra or e.a or "") .. " " .. e.id):lower()
+            local okAll = true
+            for _, t in ipairs(toks) do if not hay:find(t, 1, true) then okAll = false; break end end
+            if okAll then table.insert(res, e); if #res >= 80 then break end end
+        end
+        LIB.results = res
+        renderLib()
+        -- artist / tag pages on robloxden (slug from the query) for anything not indexed yet
+        local slug = q:lower():gsub("[^%w]+", "-"):gsub("^%-+", ""):gsub("%-+$", "")
+        if slug ~= "" then
+            task.spawn(function()
+                for _, kind in ipairs({ "artists", "tags", "genres" }) do
+                    local html = get("https://robloxden.com/music-codes/" .. kind .. "/" .. slug)
+                    if html then
+                        local es = parseEntries(html)
+                        if #es > 0 then
+                            mergeEntries(es)
+                            if LIB.q == q then
+                                local have = {}
+                                for _, e in ipairs(LIB.results) do have[e.id] = true end
+                                for _, e in ipairs(es) do if not have[e.id] then table.insert(LIB.results, e) end end
+                                if M.view == "lib" then renderLib() end
+                            end
+                            break
+                        end
+                    end
+                end
+            end)
+        end
+    end
+    local function myAddFromBox(text)
+        text = (text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        local id = text:match("(%d%d%d%d%d+)")
+        if not id then note("Type a Roblox audio ID (5+ digits). Optional name after it, e.g.  1843521374 My Song") return end
+        local name = text:gsub("^.-" .. id, ""):gsub("^%s+", ""):gsub("%s+$", "")
+        addMy(id, name)
+        box.Text = ""
+        renderMy()
+    end
+    function renderMy()
+        clearList()
+        if #M.myids == 0 then note("Your saved IDs appear here.\nType an ID above and press ADD, or tap ★ on any library song.") return end
+        for i, e in ipairs(M.myids) do
+            idRow(e, i, M.myids, i, { glyph = "x", color = Colors.Danger, fn = function(ee)
+                for k, v in ipairs(M.myids) do if v == ee then table.remove(M.myids, k) break end end
+                saveMy(); renderMy()
+            end })
+        end
+    end
+
+
+    -- =====================================================================
+    -- 🇮🇳 INDIAN + 🌍 TOP browse (artist chips -> famous songs with names, instant start)
+    -- =====================================================================
+    local function prefetch(tracks)
+        task.spawn(function()
+            local idx = 0
+            for _ = 1, 3 do
+                task.spawn(function()
+                    while true do
+                        idx = idx + 1
+                        local t = tracks[idx]
+                        if not t then break end
+                        if t.src == "dz" or (idx <= 2 and t.full and not M.buffering) then pcall(ensureFile, t) end
+                    end
+                end)
+            end
+        end)
+    end
+    local INDIAN = { "Arijit Singh", "Badshah", "Yo Yo Honey Singh", "Diljit Dosanjh", "AP Dhillon", "Sidhu Moose Wala", "Neha Kakkar", "Atif Aslam", "Shreya Ghoshal", "Divine", "Emiway Bantai", "KR$NA", "Raftaar", "Jubin Nautiyal", "Darshan Raval", "B Praak", "Guru Randhawa", "Sonu Nigam", "Kishore Kumar", "Lata Mangeshkar", "Mohammed Rafi", "A.R. Rahman", "Pritam", "Anirudh Ravichander", "Vishal Mishra", "Karan Aujla", "Prateek Kuhad", "Seedhe Maut", "MC Stan", "Tanishk Bagchi" }
+    local INDIAN_Q = { { "Bollywood Hits", "bollywood hits" }, { "Punjabi", "punjabi songs" }, { "Hindi Rap", "hindi rap" }, { "Lofi Hindi", "hindi lofi" }, { "90s Bollywood", "90s bollywood" }, { "Romantic Hindi", "hindi romantic songs" } }
+    local INTL = { "The Weeknd", "Drake", "Eminem", "Ed Sheeran", "Taylor Swift", "Post Malone", "Dua Lipa", "Justin Bieber", "Billie Eilish", "Travis Scott", "Kendrick Lamar", "Coldplay", "Imagine Dragons", "Bruno Mars", "Ariana Grande", "Linkin Park", "Juice WRLD", "XXXTentacion", "Alan Walker", "Marshmello", "Rihanna", "Kanye West", "Lil Nas X", "Sia" }
+    M.ind = { active = nil, results = {} }
+    local renderInd
+    local function loadBrowse(name, query, byArtist)
+        M.ind.active = name
+        M.ind.results = {}
+        renderInd()
+        task.spawn(function()
+            local out, seen = {}, {}
+            local function addDz(j)
+                if j and type(j.data) == "table" then
+                    for _, t in ipairs(j.data) do
+                        if t.preview and t.preview ~= "" and not seen[tostring(t.id)] then
+                            seen[tostring(t.id)] = true
+                            table.insert(out, { src = "dz", id = tostring(t.id), title = clean(t.title), artist = clean(t.artist and t.artist.name), cover = t.album and (t.album.cover_medium or t.album.cover), dur = 30, url = t.preview, full = false })
+                        end
+                    end
+                end
+            end
+            if byArtist then addDz(jget("https://api.deezer.com/search?q=" .. enc('artist:"' .. name .. '"') .. "&limit=40")) end
+            if #out < 10 then addDz(jget("https://api.deezer.com/search?q=" .. enc(query or name) .. "&limit=40")) end
+            local res = { {}, {} }
+            local done = 0
+            task.spawn(function() res[1] = sAudius(query or name); done = done + 1 end)
+            task.spawn(function() res[2] = sJamendo(query or name); done = done + 1 end)
+            local t0 = tick()
+            while done < 2 and tick() - t0 < 6 do task.wait(0.05) end
+            for _, grp in ipairs(res) do for _, t in ipairs(grp) do table.insert(out, t) end end
+            if M.ind.active == name then
+                M.ind.results = out
+                if M.view == "ind" then renderInd() end
+                prefetch(out)
+            end
+        end)
+    end
+    local function chipGroup(title, names, order, byArtist, queries)
+        mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, LayoutOrder = order, Text = title, TextColor3 = GREEN, Font = Enum.Font.GothamBlack, TextSize = 9.5, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 282 })
+        local fr = mk("Frame", list, { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order + 1, ZIndex = 282 })
+        mk("UIListLayout", fr, { FillDirection = Enum.FillDirection.Horizontal, Wraps = true, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder })
+        local function mkChip(label, q)
+            local on = (M.ind.active == label)
+            local b = mk("TextButton", fr, { Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = on and GREEN or ROW, Text = label, TextColor3 = on and rgb(0, 0, 0) or rgb(220, 225, 235), Font = Enum.Font.GothamBold, TextSize = 9.5, AutoButtonColor = false, ZIndex = 283, Corner = UDim.new(1, 0) })
+            mk("UIPadding", b, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
+            b.MouseButton1Click:Connect(function() loadBrowse(label, q, byArtist) end)
+        end
+        for _, n in ipairs(names or {}) do mkChip(n, nil) end
+        for _, qq in ipairs(queries or {}) do mkChip(qq[1], qq[2]) end
+    end
+    function renderInd()
+        clearList()
+        chipGroup("🇮🇳  INDIAN ARTISTS", INDIAN, 0, true, nil)
+        chipGroup("🇮🇳  INDIAN MOODS", nil, 2, false, INDIAN_Q)
+        chipGroup("🌍  INTERNATIONAL", INTL, 4, true, nil)
+        if M.ind.active then
+            mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, LayoutOrder = 6, Text = M.ind.active .. "  •  " .. #M.ind.results .. " songs  (30s previews play instantly, FULL badge = full track)", TextColor3 = rgb(160, 165, 175), Font = Enum.Font.GothamMedium, TextSize = 8.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 282 })
+            for i, tr in ipairs(M.ind.results) do
+                trackRow(tr, 10 + i, function() M.setQueue(M.ind.results, i) end, true)
+            end
+            if #M.ind.results == 0 then note("Loading...") end
+        end
+    end
+
+    local function setView(v)
+        M.view = v
+        for name, b in pairs({ search = tabSearch, ind = tabInd, lib = tabLib, my = tabMy, queue = tabQueue, access = tabAccess }) do
+            b.BackgroundColor3 = (name == v) and GREEN or ROW
+            b.TextColor3 = (name == v) and rgb(0, 0, 0) or rgb(190, 195, 205)
+        end
+        local showBox = (v == "search" or v == "lib" or v == "my")
+        searchWrap.Visible = showBox
+        list.Position = UDim2.fromOffset(10, showBox and 76 or 40)
+        list.Size = UDim2.new(1, -20, 1, showBox and -170 or -134)
+        goBtn.Text = (v == "my") and "ADD" or "SEARCH"
+        box.PlaceholderText = (v == "lib") and "Search the ID library: song, artist or ID" or (v == "my") and "Roblox audio ID  (optional name after it)" or "Song / artist, mp3 link, Roblox audio ID, or type: game"
+        if v == "search" then renderResults() elseif v == "ind" then renderInd() elseif v == "lib" then renderLib() elseif v == "my" then renderMy() elseif v == "queue" then renderQueue() else renderAccess() end
+    end
+    function refreshRows() if panel.Visible then if M.view == "search" then renderResults() elseif M.view == "queue" then renderQueue() end end end
+
+    local doSearchImpl
+    -- ---------------- Spotify-style suggestions ----------------
+    local sugg = mk("Frame", panel, { Name = "Suggest", Size = UDim2.new(1, -20, 0, 0), Position = UDim2.fromOffset(10, 72), BackgroundColor3 = rgb(30, 30, 36), Visible = false, ClipsDescendants = true, ZIndex = 300, Corner = UDim.new(0, 12), Stroke = { Color = GREEN, Thickness = 1, Transparency = 0.6 } })
+    mk("UIListLayout", sugg, { SortOrder = Enum.SortOrder.LayoutOrder })
+    local suggTok, suppress = 0, false
+    local function hideSugg() suggTok = suggTok + 1; sugg.Visible = false end
+    box:GetPropertyChangedSignal("Text"):Connect(function()
+        if suppress or M.view ~= "search" then return end
+        local q = box.Text:gsub("^%s+", ""):gsub("%s+$", "")
+        suggTok = suggTok + 1
+        local my = suggTok
+        if #q < 2 or q:match("^https?://") then sugg.Visible = false; return end
+        task.delay(0.3, function()
+            if my ~= suggTok then return end
+            local j = jget("https://api.deezer.com/search?q=" .. enc(q) .. "&limit=7")
+            if my ~= suggTok or not j or type(j.data) ~= "table" then return end
+            for _, c in ipairs(sugg:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
+            local tracks = {}
+            local function srow(order, main, sub, cover, onClick)
+                local b = mk("TextButton", sugg, { Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = rgb(30, 30, 36), BackgroundTransparency = 0, Text = "", AutoButtonColor = false, LayoutOrder = order, ZIndex = 301 })
+                local img = mk("ImageLabel", b, { Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(8, 5), BackgroundColor3 = rgb(50, 50, 58), ScaleType = Enum.ScaleType.Crop, ZIndex = 302, Corner = UDim.new(0, 6) })
+                if cover then loadWebImageAsync(cover, img) else img.BackgroundColor3 = GREEN end
+                mk("TextLabel", b, { Size = UDim2.new(1, -52, 0, 15), Position = UDim2.fromOffset(44, 4), BackgroundTransparency = 1, Text = main, TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBold, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 302 })
+                mk("TextLabel", b, { Size = UDim2.new(1, -52, 0, 12), Position = UDim2.fromOffset(44, 20), BackgroundTransparency = 1, Text = sub, TextColor3 = rgb(160, 165, 175), Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 302 })
+                b.MouseButton1Click:Connect(onClick)
+            end
+            srow(0, 'Search "' .. q .. '"', "See all results", nil, function() hideSugg(); M.doSearch(q) end)
+            for _, t in ipairs(j.data) do
+                if t.preview and t.preview ~= "" then
+                    table.insert(tracks, { src = "dz", id = tostring(t.id), title = clean(t.title), artist = clean(t.artist and t.artist.name), cover = t.album and (t.album.cover_medium or t.album.cover), dur = 30, url = t.preview, full = false })
+                end
+            end
+            for i, tr in ipairs(tracks) do
+                srow(i, tr.title, tr.artist .. "  •  Song", tr.cover, function() hideSugg(); M.setQueue(tracks, i) end)
+            end
+            sugg.Size = UDim2.new(1, -20, 0, 38 * (#tracks + 1))
+            sugg.Visible = true
+        end)
+    end)
+    box.FocusLost:Connect(function() task.delay(0.35, hideSugg) end)
+
+    function M.trim()
+        pcall(function()
+            if not (listfiles and delfile) then return end
+            local files = listfiles(FOLDER)
+            if #files <= 70 then return end
+            local keep = {}
+            for _, tr in ipairs(M.queue) do keep[fileFor(tr)] = true end
+            if M.cur then keep[fileFor(M.cur)] = true end
+            local n = #files
+            for _, f in ipairs(files) do
+                if n <= 55 then break end
+                local nf = tostring(f):gsub("\\", "/")
+                local base = nf:match("([^/]+)$") or nf
+                if base:match("%.mp3$") or base:match("%.ogg$") then
+                    if not keep[FOLDER .. "/" .. base] then pcall(delfile, f); n = n - 1 end
+                end
+            end
+        end)
+    end
+
+    function M.doSearch(q) return doSearchImpl(q) end
+    local function doSearch(q)
+        q = (q or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        local ql = q:lower()
+        if ql == "game" or ql == "/game" or ql == "game music" then
+            note("Scanning this game for music...")
+            task.spawn(function()
+                local out, seen = {}, {}
+                for _, d in ipairs(game:GetDescendants()) do
+                    if d:IsA("Sound") and d.SoundId ~= "" and d.Name ~= "TXR_MusicPlayer" then
+                        local id = tostring(d.SoundId):match("(%d%d%d+)")
+                        if id and not seen[id] then
+                            seen[id] = true
+                            table.insert(out, { src = "rb", id = id, title = (d.Name ~= "Sound" and d.Name) or ((d.Parent and d.Parent.Name) or "Game sound"), artist = "Found in this game", cover = nil, dur = math.floor(d.TimeLength or 0), url = "rbxassetid://" .. id, full = true })
+                        end
+                    end
+                end
+                M.results = out
+                if M.view == "search" then if #out == 0 then note("No sounds found in this game.") else renderResults() end end
+            end)
+            return
+        end
+        local rid = q:match("^rbxassetid://(%d+)") or q:match("/library/(%d+)") or q:match("[?&]id=(%d+)") or q:match("^(%d%d%d%d%d%d+)$")
+        if rid then
+            local tr = { src = "rb", id = rid, title = "Roblox audio " .. rid, artist = "Roblox library", url = "rbxassetid://" .. rid, dur = 0, full = true }
+            task.spawn(function()
+                local ok, info = pcall(function() return game:GetService("MarketplaceService"):GetProductInfo(tonumber(rid)) end)
+                if ok and info and info.Name then
+                    tr.title = clean(info.Name)
+                    tr.artist = clean(info.Creator and info.Creator.Name or "Roblox library")
+                    if refreshNow and M.cur == tr then refreshNow() end
+                end
+            end)
+            M.setQueue({ tr }, 1)
+            return
+        end
+        if q:match("^https?://") then
+            local tr = { src = "url", id = tostring(#q) .. tostring(os.time()), title = (q:match("([^/]+)$") or "Direct link"):sub(1, 60), artist = "Direct link", url = q, dur = 0, full = true }
+            M.setQueue({ tr }, 1)
+            return
+        end
+        note("Searching...")
+        searchAll(q, function(res)
+            M.results = res
+            if M.view == "search" then
+                if #res == 0 then
+                    note("No results.  (audius: " .. tostring(M.diag.au) .. " | jamendo: " .. tostring(M.diag.jm) .. " | deezer: " .. tostring(M.diag.dz) .. ")\nCheck your executor's HTTP access, or paste a direct mp3 link.")
+                else
+                    renderResults()
+                    prefetch(res)   -- warm the cache so tapping a song is instant
+                end
+            end
+        end)
+    end
+    doSearchImpl = doSearch
+    local function submit(text)
+        hideSugg()
+        if M.view == "lib" then libSearch(text)
+        elseif M.view == "my" then myAddFromBox(text)
+        else doSearch(text) end
+    end
+    goBtn.MouseButton1Click:Connect(function() submit(box.Text) end)
+    box.FocusLost:Connect(function(enter) if enter then submit(box.Text) end end)
+    tabInd.MouseButton1Click:Connect(function() setView("ind") end)
+    tabLib.MouseButton1Click:Connect(function() setView("lib") end)
+    tabMy.MouseButton1Click:Connect(function() setView("my") end)
+    tabSearch.MouseButton1Click:Connect(function() setView("search") end)
+    tabQueue.MouseButton1Click:Connect(function() setView("queue") end)
+    tabAccess.MouseButton1Click:Connect(function() setView("access") end)
+
+    -- ---------------- controls ----------------
+    bPlay.MouseButton1Click:Connect(M.toggle)
+    bNext.MouseButton1Click:Connect(function() M.next(false) end)
+    bPrev.MouseButton1Click:Connect(M.prev)
+    bShuf.MouseButton1Click:Connect(function() M.shuffle = not M.shuffle; bShuf.TextTransparency = M.shuffle and 0 or 0.6 end)
+    bRep.MouseButton1Click:Connect(function()
+        M.rep = (M.rep + 1) % 3
+        bRep.Text = (M.rep == 2) and "🔂" or "🔁"
+        bRep.TextTransparency = (M.rep == 0) and 0.6 or 0
+    end)
+    local function paintLive()
+        if isOwner() then
+            local names = { [0] = "LIVE: OFF", [1] = "LIVE: SERVER", [2] = "LIVE: ALL" }
+            liveChip.Text = names[M.liveMode]
+            liveChip.BackgroundColor3 = M.live and Colors.Danger or ROW
+            liveChip.TextColor3 = M.live and rgb(255, 255, 255) or rgb(190, 195, 205)
+        else
+            liveChip.Text = M.follow and "SYNC: ON" or "SYNC: OFF"
+            liveChip.BackgroundColor3 = M.follow and GREEN or ROW
+            liveChip.TextColor3 = M.follow and rgb(0, 0, 0) or rgb(190, 195, 205)
+        end
+    end
+    liveChip.MouseButton1Click:Connect(function()
+        if isOwner() then
+            M.liveMode = (M.liveMode + 1) % 3
+            M.live = M.liveMode > 0
+            paintLive()
+            if M.live and M.cur then livePacket(snd.IsPlaying and "play" or "pause", snd.TimePosition)
+            elseif not M.live then post("__MNOW__:stop|" .. os.time() .. "|0|||||||A|" .. game.JobId) end
+        else
+            M.follow = not M.follow
+            paintLive()
+            if not M.follow then pcall(function() snd:Stop() end); M.cur = nil; if refreshNow then refreshNow() end end
+        end
+    end)
+
+    function refreshNow()
+        local tr = M.cur
+        if not tr then
+            ui.title.Text = "Nothing playing"; ui.artist.Text = "Search a song and tap it"; ui.cover.Image = ""
+            bPlay.Text = "▶️"; return
+        end
+        ui.title.Text = tr.title; ui.artist.Text = tr.artist
+        if tr.cover and tr.cover ~= "" then loadWebImageAsync(tr.cover, ui.cover) else ui.cover.Image = "" end
+    end
+    task.spawn(function()   -- light UI ticker (only does work while the panel is open)
+        while panel.Parent do
+            task.wait(0.25)
+            if panel.Visible and not drag then
+                local len = snd.TimeLength
+                local pos = snd.TimePosition
+                if M.cur and len > 0 then
+                    seekFill.Size = UDim2.fromScale(math.clamp(pos / len, 0, 1), 1)
+                    tCur.Text = fmt(pos); tEnd.Text = fmt(len)
+                else
+                    seekFill.Size = UDim2.fromScale(0, 1); tCur.Text = "0:00"; tEnd.Text = "0:00"
+                end
+                bPlay.Text = snd.IsPlaying and "⏸️" or "▶️"
+            end
+        end
+    end)
+
+    -- ---------------- open / close + header button ----------------
+    local function openPanel()
+        if not canUse() then return end
+        tabAccess.Visible = isOwner()
+        do
+            local x = 30
+            for _, b in ipairs({ tabSearch, tabInd, tabLib, tabMy, tabQueue, tabAccess }) do
+                if b.Visible then b.Position = UDim2.fromOffset(x, 2); x = x + b.Size.X.Offset + 4 end
+            end
+        end
+        paintLive()
+        panel.Visible = true
+        pScale.Scale = 0.9
+        Svc.Tween:Create(pScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+        setView(M.view)
+        if #M.results == 0 then
+            note("Loading trending songs...")
+            searchAll("", function(res) M.results = res; if M.view == "search" and panel.Visible then renderResults() end end)
+        end
+    end
+    local function closePanel()
+        Svc.Tween:Create(pScale, TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.In), { Scale = 0.9 }):Play()
+        task.delay(0.16, function() panel.Visible = false end)
+    end
+    closeBtn.MouseButton1Click:Connect(closePanel)
+
+    local musicBtn
+    pcall(function()
+        musicBtn = createHeaderBtn("🎵", function()
+            if panel.Visible then closePanel() else openPanel() end
+        end, 28)
+        local lay = headerRightCluster:FindFirstChildOfClass("UIListLayout")
+        if lay then lay.SortOrder = Enum.SortOrder.LayoutOrder end
+        pcall(function() meBtn.LayoutOrder = -10 end)
+        musicBtn.LayoutOrder = -9
+        musicBtn.Visible = false
+    end)
+    function M.refreshBtn()
+        pcall(function()
+            local ok = canUse()
+            if musicBtn then
+                musicBtn.Visible = ok
+                headerRightCluster.Size = UDim2.new(0, ok and 208 or 175, 0, 24)
+            end
+            if not ok and panel.Visible then panel.Visible = false end
+        end)
+    end
+    for _, d in ipairs({ 0.5, 3, 8, 20 }) do task.delay(d, M.refreshBtn) end
+
+    -- ---------------- access sharing (owner -> others) ----------------
+    function M.saveAccess()
+        pcall(function()
+            local l = {}
+            for n in pairs(M.granted) do table.insert(l, n) end
+            S.writeF(ACC_FILE, Svc.Http:JSONEncode({ list = l }))
+        end)
+    end
+    function M.broadcastAccess()
+        if not isOwner() then return end
+        local l = {}
+        for n in pairs(M.granted) do table.insert(l, n) end
+        post("__MACC__:" .. table.concat(l, ","))
+    end
+    task.delay(7, M.broadcastAccess)
+    Svc.Players.PlayerAdded:Connect(function() task.delay(5, M.broadcastAccess) end)
+
+    -- ---------------- listener pill (people who hear the owner's live music) ----------------
+    local pill = mk("Frame", UI.gui, { Name = "TXRMusicPill", Size = UDim2.fromOffset(250, 30), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), BackgroundColor3 = rgb(16, 16, 20), BackgroundTransparency = 0.12, Visible = false, ZIndex = 900, Corner = UDim.new(1, 0), Stroke = { Color = GREEN, Thickness = 1.2, Transparency = 0.35 } })
+    local pillTxt = mk("TextLabel", pill, { Size = UDim2.new(1, -44, 1, 0), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1, Text = "", TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 901 })
+    local pillMute = mk("TextButton", pill, { Size = UDim2.fromOffset(24, 22), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -5, 0.5, 0), BackgroundColor3 = rgb(40, 40, 46), Text = "🔇", TextSize = 11, AutoButtonColor = false, ZIndex = 901, Corner = UDim.new(1, 0) })
+    function M.pillShow(tr) pillTxt.Text = "🎵 " .. tr.title .. " - " .. tr.artist; pill.Visible = true end
+    function M.pillHide() pill.Visible = false end
+    pillMute.MouseButton1Click:Connect(function()
+        M.follow = false
+        M.token = M.token + 1; pcall(function() snd:Stop() end); M.cur = nil
+        if refreshNow then refreshNow() end
+        pillTxt.Text = "Music muted for this session"
+        task.delay(2.5, function() pill.Visible = false end)
+    end)
+
+    -- ---------------- incoming packets ----------------
+    local prevMus = checkAndTriggerDynamicIslandPacket
+    checkAndTriggerDynamicIslandPacket = function(msgStr, rawUserField, isReplay)
+        if type(msgStr) == "string" then
+            local acc = msgStr:match("^__MACC__:(.*)$")
+            local mn = (not acc) and msgStr:match("^__MNOW__:(.*)$") or nil
+            if acc or mn then
+                pcall(function()
+                    local sender = (tostring(rawUserField or ""):match("^(.-)::") or tostring(rawUserField or "")):lower()
+                    if sender == me or not isVerifiedOwner(sender) then return end
+                    if acc then
+                        local set = {}
+                        for n in acc:gmatch("[^,]+") do set[n:lower()] = true end
+                        M.allowed = set
+                        M.refreshBtn()
+                    elseif M.follow and not isReplay then
+                        local f = {}
+                        for part in (mn .. "|"):gmatch("(.-)|") do table.insert(f, part) end
+                        local state, t, pos = f[1], tonumber(f[2]) or os.time(), tonumber(f[3]) or 0
+                        local age = os.time() - t
+                        if age > 40 or age < -25 then return end
+                        if f[11] == "S" and f[12] ~= game.JobId then return end
+                        if state == "pre" or state == "play" then
+                            local tr = { src = f[4], id = f[5], dur = tonumber(f[6]) or 0, url = f[7], cover = f[8], title = f[9] or "Live", artist = f[10] or "", full = true }
+                            if tr.url and tr.url ~= "" then
+                                if state == "pre" then
+                                    task.spawn(function() pcall(ensureFile, tr) end)
+                                else
+                                    M.queue = { tr }; M.idx = 1
+                                    M.play(tr, pos + math.max(0, age), true)
+                                    if M.pillShow then M.pillShow(tr) end
+                                end
+                            end
+                        elseif state == "pause" then
+                            snd:Pause()
+                        elseif state == "resume" then
+                            pcall(function() snd.TimePosition = pos + math.max(0, age) end)
+                            snd:Resume()
+                        elseif state == "stop" then
+                            M.token = M.token + 1; pcall(function() snd:Stop() end); M.cur = nil; if refreshNow then refreshNow() end
+                            if M.pillHide then M.pillHide() end
+                        end
+                    end
+                end)
+                return true
+            end
+        end
+        return prevMus(msgStr, rawUserField, isReplay)
+    end
 end)
