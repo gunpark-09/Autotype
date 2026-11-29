@@ -11226,7 +11226,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V16 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V17 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -14827,7 +14827,7 @@ pcall(function()
     M.allowed, M.granted = {}, {}
     M.queue, M.idx, M.cur = {}, 0, nil
     M.shuffle, M.rep, M.vol = false, 0, 0.8
-    M.live, M.follow = false, true
+    M.live, M.liveMode, M.follow = false, 0, true
     M.token, M.view = 0, "search"
     M.results = {}
 
@@ -14870,6 +14870,58 @@ pcall(function()
         local ok, d = pcall(function() return Svc.Http:JSONDecode(b) end)
         return ok and d or nil
     end
+    local UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36"
+    local function hdr(res, name)
+        if res and type(res.Headers) == "table" then
+            for k, v in pairs(res.Headers) do if tostring(k):lower() == name then return v end end
+        end
+        return nil
+    end
+    local CH = 786432
+    local function rangeGet(url, a, b)
+        local ok, r = pcall(function() return S.req({ Url = url, Method = "GET", Headers = { ["User-Agent"] = UA, ["Range"] = "bytes=" .. a .. "-" .. b } }) end)
+        if ok and r then return r end
+        return nil
+    end
+    -- parallel ranged download (falls back to a normal GET when the host ignores Range)
+    local function fastGet(url, onProg)
+        local r = rangeGet(url, 0, CH - 1)
+        if not r then return get(url) end
+        local st = r.StatusCode or r.Status
+        if st == 206 and r.Body then
+            local cr = hdr(r, "content-range")
+            local total = cr and tonumber(tostring(cr):match("/(%d+)"))
+            if not total then return get(url) end
+            if total <= #r.Body then return r.Body end
+            local n = math.ceil(total / CH)
+            local parts, nextI, done, fail = { r.Body }, 2, 1, false
+            for _ = 1, math.min(6, n - 1) do
+                task.spawn(function()
+                    while not fail do
+                        local i = nextI
+                        if i > n then break end
+                        nextI = i + 1
+                        local a, b = (i - 1) * CH, math.min(total - 1, i * CH - 1)
+                        local body
+                        for _ = 1, 3 do
+                            local rr = rangeGet(url, a, b)
+                            if rr and (rr.StatusCode == 206 or rr.Status == 206) and rr.Body and #rr.Body == b - a + 1 then body = rr.Body; break end
+                            task.wait(0.25)
+                        end
+                        if body then parts[i] = body; done = done + 1; if onProg then onProg(math.floor(done * 100 / n)) end else fail = true end
+                    end
+                end)
+            end
+            local t0 = tick()
+            while done < n and not fail and tick() - t0 < 90 do task.wait(0.05) end
+            if fail or done < n then return get(url) end
+            return table.concat(parts)
+        elseif st == 200 and r.Body and #r.Body > 0 then
+            return r.Body
+        end
+        return get(url)
+    end
+    M.diag = {}
     local function enc(s) return Svc.Http:UrlEncode(s) end
     local function clean(s) return (tostring(s or ""):gsub("[|\r\n]", " ")) end
 
@@ -14878,6 +14930,7 @@ pcall(function()
         local url = (q and q ~= "") and ("https://api.audius.co/v1/tracks/search?query=" .. enc(q) .. "&app_name=TXR&limit=15")
             or "https://api.audius.co/v1/tracks/trending?app_name=TXR&limit=15"
         local j, out = jget(url), {}
+        M.diag.au = j and "ok" or "no reply"
         local arr = j and j.data
         if arr and arr.tracks then arr = arr.tracks end
         if type(arr) == "table" then
@@ -14895,6 +14948,7 @@ pcall(function()
         local url = "https://api.jamendo.com/v3.0/tracks/?client_id=709fa152&format=json&limit=15&audioformat=mp32&imagesize=300"
             .. ((q and q ~= "") and ("&search=" .. enc(q)) or "&order=popularity_week")
         local j, out = jget(url), {}
+        M.diag.jm = j and "ok" or "no reply"
         if j and type(j.results) == "table" then
             for _, t in ipairs(j.results) do
                 if t.audio and t.audio ~= "" then
@@ -14907,6 +14961,7 @@ pcall(function()
     local function sDeezer(q)
         local url = (q and q ~= "") and ("https://api.deezer.com/search?q=" .. enc(q) .. "&limit=15") or "https://api.deezer.com/chart/0/tracks?limit=15"
         local j, out = jget(url), {}
+        M.diag.dz = j and (j.error and "limit" or "ok") or "no reply"
         if j and type(j.data) == "table" then
             for _, t in ipairs(j.data) do
                 if t.preview and t.preview ~= "" then
@@ -14939,17 +14994,23 @@ pcall(function()
                     end
                 end
             end
+            if #merged == 0 and not (q == "__retry__") then
+                task.wait(1.2)
+                local again = {}
+                for i, fn in ipairs(fns) do local ok, r = pcall(fn, q); if ok and r then for _, t in ipairs(r) do table.insert(again, t) end end end
+                merged = again
+            end
             cb(merged)
         end)
     end
 
     -- ---------------- player core ----------------
     local function fileFor(tr) return FOLDER .. "/" .. tr.src .. "_" .. (tostring(tr.id):gsub("[^%w]", "")) .. ".mp3" end
-    local function ensureFile(tr)
+    local function ensureFile(tr, onProg)
         local path = fileFor(tr)
         if S.isF(path) then return path end
         if tr.src == "url" then path = FOLDER .. "/u_" .. tostring(#tr.url) .. "_" .. tostring(tr.id) .. (tr.url:lower():find("%.ogg") and ".ogg" or ".mp3") end
-        local body = get(tr.url)
+        local body = fastGet(tr.url, onProg)
         if body and #body > 4000 then
             pcall(function() S.writeF(path, body) end)
             if S.isF(path) then return path end
@@ -14964,8 +15025,8 @@ pcall(function()
     local function livePacket(state, pos)
         if not (M.live and isOwner()) then return end
         local tr = M.cur
-        if state == "play" and tr then
-            post("__MNOW__:play|" .. os.time() .. "|" .. string.format("%.1f", pos or 0) .. "|" .. tr.src .. "|" .. clean(tr.id) .. "|" .. (tr.dur or 0) .. "|" .. clean(tr.url) .. "|" .. clean(tr.cover or "") .. "|" .. clean(tr.title) .. "|" .. clean(tr.artist))
+        if (state == "play" or state == "pre") and tr then
+            post("__MNOW__:" .. state .. "|" .. os.time() .. "|" .. string.format("%.1f", pos or 0) .. "|" .. tr.src .. "|" .. clean(tr.id) .. "|" .. (tr.dur or 0) .. "|" .. clean(tr.url) .. "|" .. clean(tr.cover or "") .. "|" .. clean(tr.title) .. "|" .. clean(tr.artist) .. "|" .. (M.liveMode == 2 and "A" or "S") .. "|" .. game.JobId)
         else
             post("__MNOW__:" .. state .. "|" .. os.time() .. "|" .. string.format("%.1f", pos or 0))
         end
@@ -14982,12 +15043,16 @@ pcall(function()
         M.token = M.token + 1
         local my = M.token
         M.cur = tr
+        pcall(function() snd:Stop(); snd.SoundId = "" end)
+        M.buffering = true
         setStatus("Buffering...")
+        if not fromRemote then livePacket("pre", 0) end
         if refreshNow then refreshNow() end
         if refreshRows then refreshRows() end
         task.spawn(function()
-            local path = ensureFile(tr)
+            local path = ensureFile(tr, function(p) if my == M.token then setStatus("Buffering " .. p .. "%") end end)
             if my ~= M.token then return end
+            M.buffering = false
             local asset
             if path then local ok, a = pcall(function() return S.getCustomAsset(path) end); if ok then asset = a end end
             if not asset then
@@ -15005,12 +15070,15 @@ pcall(function()
             snd.TimePosition = math.max(0, startPos or 0)
             snd.Volume = M.vol
             snd:Play()
+            if M.trim then task.spawn(M.trim) end
             setStatus(tr.full and "Playing  •  full track" or "Playing  •  30s preview")
             if refreshNow then refreshNow() end
             if not fromRemote then livePacket("play", startPos or 0) end
             task.spawn(function()   -- prefetch the next song so it starts instantly
-                local nx = M.queue[M.idx + 1]
-                if nx and nx.url then pcall(ensureFile, nx) end
+                for k = 1, 2 do
+                    local nx = M.queue[M.idx + k]
+                    if nx and nx.url and my == M.token then pcall(ensureFile, nx) end
+                end
             end)
         end)
     end
@@ -15070,7 +15138,7 @@ pcall(function()
     local tabSearch = chip(topRow, "SEARCH", 86, 58)
     local tabQueue = chip(topRow, "QUEUE", 148, 52)
     local tabAccess = chip(topRow, "ACCESS", 204, 58)
-    local liveChip = chip(topRow, "LIVE: OFF", 266, 66)
+    local liveChip = chip(topRow, "LIVE: OFF", 266, 92)
     local closeBtn = mk("TextButton", topRow, { Size = UDim2.fromOffset(24, 24), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 1), BackgroundColor3 = ROW, Text = "x", TextColor3 = Colors.Danger, Font = Enum.Font.GothamBlack, TextSize = 12, AutoButtonColor = false, ZIndex = 282, Corner = UDim.new(1, 0) })
 
     local searchWrap = mk("Frame", panel, { Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, 40), BackgroundColor3 = rgb(40, 40, 46), ZIndex = 281, Corner = UDim.new(1, 0) })
@@ -15216,6 +15284,68 @@ pcall(function()
     end
     function refreshRows() if panel.Visible then if M.view == "search" then renderResults() elseif M.view == "queue" then renderQueue() end end end
 
+    local doSearchImpl
+    -- ---------------- Spotify-style suggestions ----------------
+    local sugg = mk("Frame", panel, { Name = "Suggest", Size = UDim2.new(1, -20, 0, 0), Position = UDim2.fromOffset(10, 72), BackgroundColor3 = rgb(30, 30, 36), Visible = false, ClipsDescendants = true, ZIndex = 300, Corner = UDim.new(0, 12), Stroke = { Color = GREEN, Thickness = 1, Transparency = 0.6 } })
+    mk("UIListLayout", sugg, { SortOrder = Enum.SortOrder.LayoutOrder })
+    local suggTok, suppress = 0, false
+    local function hideSugg() suggTok = suggTok + 1; sugg.Visible = false end
+    box:GetPropertyChangedSignal("Text"):Connect(function()
+        if suppress then return end
+        local q = box.Text:gsub("^%s+", ""):gsub("%s+$", "")
+        suggTok = suggTok + 1
+        local my = suggTok
+        if #q < 2 or q:match("^https?://") then sugg.Visible = false; return end
+        task.delay(0.3, function()
+            if my ~= suggTok then return end
+            local j = jget("https://api.deezer.com/search?q=" .. enc(q) .. "&limit=7")
+            if my ~= suggTok or not j or type(j.data) ~= "table" then return end
+            for _, c in ipairs(sugg:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
+            local tracks = {}
+            local function srow(order, main, sub, cover, onClick)
+                local b = mk("TextButton", sugg, { Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = rgb(30, 30, 36), BackgroundTransparency = 0, Text = "", AutoButtonColor = false, LayoutOrder = order, ZIndex = 301 })
+                local img = mk("ImageLabel", b, { Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(8, 5), BackgroundColor3 = rgb(50, 50, 58), ScaleType = Enum.ScaleType.Crop, ZIndex = 302, Corner = UDim.new(0, 6) })
+                if cover then loadWebImageAsync(cover, img) else img.BackgroundColor3 = GREEN end
+                mk("TextLabel", b, { Size = UDim2.new(1, -52, 0, 15), Position = UDim2.fromOffset(44, 4), BackgroundTransparency = 1, Text = main, TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBold, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 302 })
+                mk("TextLabel", b, { Size = UDim2.new(1, -52, 0, 12), Position = UDim2.fromOffset(44, 20), BackgroundTransparency = 1, Text = sub, TextColor3 = rgb(160, 165, 175), Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 302 })
+                b.MouseButton1Click:Connect(onClick)
+            end
+            srow(0, 'Search "' .. q .. '"', "See all results", nil, function() hideSugg(); M.doSearch(q) end)
+            for _, t in ipairs(j.data) do
+                if t.preview and t.preview ~= "" then
+                    table.insert(tracks, { src = "dz", id = tostring(t.id), title = clean(t.title), artist = clean(t.artist and t.artist.name), cover = t.album and (t.album.cover_medium or t.album.cover), dur = 30, url = t.preview, full = false })
+                end
+            end
+            for i, tr in ipairs(tracks) do
+                srow(i, tr.title, tr.artist .. "  •  Song", tr.cover, function() hideSugg(); M.setQueue(tracks, i) end)
+            end
+            sugg.Size = UDim2.new(1, -20, 0, 38 * (#tracks + 1))
+            sugg.Visible = true
+        end)
+    end)
+    box.FocusLost:Connect(function() task.delay(0.35, hideSugg) end)
+
+    function M.trim()
+        pcall(function()
+            if not (listfiles and delfile) then return end
+            local files = listfiles(FOLDER)
+            if #files <= 70 then return end
+            local keep = {}
+            for _, tr in ipairs(M.queue) do keep[fileFor(tr)] = true end
+            if M.cur then keep[fileFor(M.cur)] = true end
+            local n = #files
+            for _, f in ipairs(files) do
+                if n <= 55 then break end
+                local nf = tostring(f):gsub("\\", "/")
+                local base = nf:match("([^/]+)$") or nf
+                if base:match("%.mp3$") or base:match("%.ogg$") then
+                    if not keep[FOLDER .. "/" .. base] then pcall(delfile, f); n = n - 1 end
+                end
+            end
+        end)
+    end
+
+    function M.doSearch(q) return doSearchImpl(q) end
     local function doSearch(q)
         q = (q or ""):gsub("^%s+", ""):gsub("%s+$", "")
         if q:match("^https?://") then
@@ -15226,11 +15356,24 @@ pcall(function()
         note("Searching...")
         searchAll(q, function(res)
             M.results = res
-            if M.view == "search" then renderResults() end
+            if M.view == "search" then
+                if #res == 0 then
+                    note("No results.  (audius: " .. tostring(M.diag.au) .. " | jamendo: " .. tostring(M.diag.jm) .. " | deezer: " .. tostring(M.diag.dz) .. ")\nCheck your executor's HTTP access, or paste a direct mp3 link.")
+                else
+                    renderResults()
+                    task.spawn(function()   -- warm the cache for the top hits so tapping them is instant
+                        for i = 1, math.min(3, #res) do
+                            if M.buffering then break end
+                            pcall(ensureFile, res[i])
+                        end
+                    end)
+                end
+            end
         end)
     end
-    goBtn.MouseButton1Click:Connect(function() doSearch(box.Text) end)
-    box.FocusLost:Connect(function(enter) if enter then doSearch(box.Text) end end)
+    doSearchImpl = doSearch
+    goBtn.MouseButton1Click:Connect(function() hideSugg(); doSearch(box.Text) end)
+    box.FocusLost:Connect(function(enter) if enter then hideSugg(); doSearch(box.Text) end end)
     tabSearch.MouseButton1Click:Connect(function() setView("search") end)
     tabQueue.MouseButton1Click:Connect(function() setView("queue") end)
     tabAccess.MouseButton1Click:Connect(function() setView("access") end)
@@ -15245,19 +15388,29 @@ pcall(function()
         bRep.Text = (M.rep == 2) and "🔂" or "🔁"
         bRep.TextTransparency = (M.rep == 0) and 0.6 or 0
     end)
-    liveChip.MouseButton1Click:Connect(function()
+    local function paintLive()
         if isOwner() then
-            M.live = not M.live
-            liveChip.Text = M.live and "LIVE: ON" or "LIVE: OFF"
+            local names = { [0] = "LIVE: OFF", [1] = "LIVE: SERVER", [2] = "LIVE: ALL" }
+            liveChip.Text = names[M.liveMode]
             liveChip.BackgroundColor3 = M.live and Colors.Danger or ROW
             liveChip.TextColor3 = M.live and rgb(255, 255, 255) or rgb(190, 195, 205)
-            if M.live and M.cur then livePacket(snd.IsPlaying and "play" or "pause", snd.TimePosition)
-            elseif not M.live then post("__MNOW__:stop|" .. os.time() .. "|0") end
         else
-            M.follow = not M.follow
             liveChip.Text = M.follow and "SYNC: ON" or "SYNC: OFF"
             liveChip.BackgroundColor3 = M.follow and GREEN or ROW
             liveChip.TextColor3 = M.follow and rgb(0, 0, 0) or rgb(190, 195, 205)
+        end
+    end
+    liveChip.MouseButton1Click:Connect(function()
+        if isOwner() then
+            M.liveMode = (M.liveMode + 1) % 3
+            M.live = M.liveMode > 0
+            paintLive()
+            if M.live and M.cur then livePacket(snd.IsPlaying and "play" or "pause", snd.TimePosition)
+            elseif not M.live then post("__MNOW__:stop|" .. os.time() .. "|0|||||||A|" .. game.JobId) end
+        else
+            M.follow = not M.follow
+            paintLive()
+            if not M.follow then pcall(function() snd:Stop() end); M.cur = nil; if refreshNow then refreshNow() end end
         end
     end)
 
@@ -15291,13 +15444,11 @@ pcall(function()
     local function openPanel()
         if not canUse() then return end
         if isOwner() then
-            tabAccess.Visible = true; liveChip.Text = M.live and "LIVE: ON" or "LIVE: OFF"
+            tabAccess.Visible = true; liveChip.Position = UDim2.fromOffset(266, 2)
         else
             tabAccess.Visible = false; liveChip.Position = UDim2.fromOffset(204, 2)
-            liveChip.Text = M.follow and "SYNC: ON" or "SYNC: OFF"
-            liveChip.BackgroundColor3 = M.follow and GREEN or ROW
-            liveChip.TextColor3 = M.follow and rgb(0, 0, 0) or rgb(190, 195, 205)
         end
+        paintLive()
         panel.Visible = true
         pScale.Scale = 0.9
         Svc.Tween:Create(pScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
@@ -15318,7 +15469,10 @@ pcall(function()
         musicBtn = createHeaderBtn("🎵", function()
             if panel.Visible then closePanel() else openPanel() end
         end, 28)
-        musicBtn.LayoutOrder = -5
+        local lay = headerRightCluster:FindFirstChildOfClass("UIListLayout")
+        if lay then lay.SortOrder = Enum.SortOrder.LayoutOrder end
+        pcall(function() meBtn.LayoutOrder = -10 end)
+        musicBtn.LayoutOrder = -9
         musicBtn.Visible = false
     end)
     function M.refreshBtn()
@@ -15350,6 +15504,20 @@ pcall(function()
     task.delay(7, M.broadcastAccess)
     Svc.Players.PlayerAdded:Connect(function() task.delay(5, M.broadcastAccess) end)
 
+    -- ---------------- listener pill (people who hear the owner's live music) ----------------
+    local pill = mk("Frame", UI.gui, { Name = "TXRMusicPill", Size = UDim2.fromOffset(250, 30), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), BackgroundColor3 = rgb(16, 16, 20), BackgroundTransparency = 0.12, Visible = false, ZIndex = 900, Corner = UDim.new(1, 0), Stroke = { Color = GREEN, Thickness = 1.2, Transparency = 0.35 } })
+    local pillTxt = mk("TextLabel", pill, { Size = UDim2.new(1, -44, 1, 0), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1, Text = "", TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 901 })
+    local pillMute = mk("TextButton", pill, { Size = UDim2.fromOffset(24, 22), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -5, 0.5, 0), BackgroundColor3 = rgb(40, 40, 46), Text = "🔇", TextSize = 11, AutoButtonColor = false, ZIndex = 901, Corner = UDim.new(1, 0) })
+    function M.pillShow(tr) pillTxt.Text = "🎵 " .. tr.title .. " - " .. tr.artist; pill.Visible = true end
+    function M.pillHide() pill.Visible = false end
+    pillMute.MouseButton1Click:Connect(function()
+        M.follow = false
+        M.token = M.token + 1; pcall(function() snd:Stop() end); M.cur = nil
+        if refreshNow then refreshNow() end
+        pillTxt.Text = "Music muted for this session"
+        task.delay(2.5, function() pill.Visible = false end)
+    end)
+
     -- ---------------- incoming packets ----------------
     local prevMus = checkAndTriggerDynamicIslandPacket
     checkAndTriggerDynamicIslandPacket = function(msgStr, rawUserField, isReplay)
@@ -15365,17 +15533,23 @@ pcall(function()
                         for n in acc:gmatch("[^,]+") do set[n:lower()] = true end
                         M.allowed = set
                         M.refreshBtn()
-                    elseif M.allowed[me] and M.follow and not isReplay then
+                    elseif M.follow and not isReplay then
                         local f = {}
                         for part in (mn .. "|"):gmatch("(.-)|") do table.insert(f, part) end
                         local state, t, pos = f[1], tonumber(f[2]) or os.time(), tonumber(f[3]) or 0
                         local age = os.time() - t
-                        if age > 25 or age < -25 then return end
-                        if state == "play" then
+                        if age > 40 or age < -25 then return end
+                        if f[11] == "S" and f[12] ~= game.JobId then return end
+                        if state == "pre" or state == "play" then
                             local tr = { src = f[4], id = f[5], dur = tonumber(f[6]) or 0, url = f[7], cover = f[8], title = f[9] or "Live", artist = f[10] or "", full = true }
                             if tr.url and tr.url ~= "" then
-                                M.queue = { tr }; M.idx = 1
-                                M.play(tr, pos + math.max(0, age), true)
+                                if state == "pre" then
+                                    task.spawn(function() pcall(ensureFile, tr) end)
+                                else
+                                    M.queue = { tr }; M.idx = 1
+                                    M.play(tr, pos + math.max(0, age), true)
+                                    if M.pillShow then M.pillShow(tr) end
+                                end
                             end
                         elseif state == "pause" then
                             snd:Pause()
@@ -15384,6 +15558,7 @@ pcall(function()
                             snd:Resume()
                         elseif state == "stop" then
                             M.token = M.token + 1; pcall(function() snd:Stop() end); M.cur = nil; if refreshNow then refreshNow() end
+                            if M.pillHide then M.pillHide() end
                         end
                     end
                 end)
