@@ -11226,7 +11226,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V14 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V15 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -14441,7 +14441,7 @@ pcall(function()
             holder.Size = UDim2.fromOffset(8 + view + 4 + 28, 24)
             cont.ClipsDescendants = true
             if not chip then
-                chip = mk("ImageButton", holder, { Name = "TXRMore", Size = UDim2.fromOffset(26, 18), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Colors.Purple, BackgroundTransparency = 0.35, AutoButtonColor = false, ZIndex = 70, Corner = UDim.new(1, 0) })
+                chip = mk("ImageButton", holder, { Name = "TXRMore", Size = UDim2.fromOffset(28, 24), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Colors.Purple, BackgroundTransparency = 0.02, AutoButtonColor = false, ZIndex = 70, Corner = UDim.new(1, 0) })
                 mk("UIGradient", chip, { Color = ColorSequence.new(Colors.Primary, Colors.Purple), Rotation = 20 })
                 mk("TextLabel", chip, { Name = "L", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "+1", TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBlack, TextSize = 10, ZIndex = 71 })
                 chip.MouseButton1Click:Connect(function()
@@ -14710,13 +14710,11 @@ pcall(function()
             if inst.Parent == UI.mainFrame and inst.ZIndex == 200 then
                 local w, h = inst.Size.X.Offset, inst.Size.Y.Offset
                 if (w == 184 and h == 42) or (w == 160 and h == 68) then
-                    inst.BackgroundColor3 = rgb(120, 150, 205)
-                    inst.BackgroundTransparency = 0.58
+                    inst.BackgroundColor3 = rgb(255, 255, 255)
+                    inst.BackgroundTransparency = 0.8
                     local st = inst:FindFirstChildOfClass("UIStroke")
-                    if st then st.Color = rgb(255, 255, 255); st.Transparency = 0.38; st.Thickness = 1.1 end
-                    if not inst:FindFirstChild("TXRGlassTop") then
-                        local hi = mk("Frame", inst, { Name = "TXRGlassTop", Size = UDim2.new(1, -16, 0, 1), Position = UDim2.new(0, 8, 0, 2), BackgroundColor3 = rgb(255, 255, 255), BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 203 })
-                    end
+                    if st then st.Color = rgb(255, 255, 255); st.Transparency = 0.3; st.Thickness = 1.2 end
+                    local hl = inst:FindFirstChild("TXRGlassTop"); if hl then hl:Destroy() end
                 end
             end
         end)
@@ -14761,4 +14759,52 @@ pcall(function()
         end)
         return prevEF(targetLower, desiredCount)
     end
+end)
+
+-- =========================================================
+-- 🖼️ TXR V14 ENGINE: Media Fit — meme / GIF box always matches the picture's real size
+-- =========================================================
+pcall(function()
+    local function fitImg(img)
+        local ok = pcall(function()
+            local cs = img.ContentImageSize
+            if cs.X <= 0 or cs.Y <= 0 then error("wait") end
+            local boxW, boxH = 110, 108
+            local a = cs.X / cs.Y
+            local w, h
+            if a >= boxW / boxH then w = boxW; h = boxW / a else h = boxH; w = boxH * a end
+            w = math.max(24, math.floor(w + 0.5)); h = math.max(24, math.floor(h + 0.5))
+            img.Size = UDim2.fromOffset(w, h)
+            img:SetAttribute("TXRFit", true)
+            local holder = img.Parent
+            if holder then holder.Size = UDim2.new(1, 0, 0, h + 4) end
+            local card = img
+            while card and card.Name ~= "CardSurface" do card = card.Parent end
+            if card and card.Parent then
+                local delta = math.min(boxH - h, 36)
+                if delta > 0 and not card:GetAttribute("TXRShrunk") then
+                    card:SetAttribute("TXRShrunk", true)
+                    card.Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, card.Size.Y.Offset - delta)
+                    card.Parent.Size = UDim2.new(card.Parent.Size.X.Scale, card.Parent.Size.X.Offset, 0, card.Parent.Size.Y.Offset - delta)
+                end
+            end
+        end)
+        return ok
+    end
+    local function consider(inst)
+        if not inst:IsA("ImageLabel") or inst:GetAttribute("TXRFitWatch") then return end
+        local sz = inst.Size
+        if sz.X.Scale ~= 0 or sz.X.Offset ~= 110 or sz.Y.Offset ~= 108 then return end
+        if inst.ScaleType ~= Enum.ScaleType.Fit then return end
+        inst:SetAttribute("TXRFitWatch", true)
+        task.spawn(function()
+            for _ = 1, 60 do
+                if not inst.Parent then return end
+                if inst.Image ~= "" and fitImg(inst) then return end
+                task.wait(0.2)
+            end
+        end)
+    end
+    UI.gui.DescendantAdded:Connect(function(inst) if inst:IsA("ImageLabel") then task.defer(consider, inst) end end)
+    for _, d in ipairs(UI.gui:GetDescendants()) do if d:IsA("ImageLabel") then consider(d) end end
 end)
