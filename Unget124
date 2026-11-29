@@ -11226,7 +11226,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V17 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V18 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -15007,6 +15007,7 @@ pcall(function()
     -- ---------------- player core ----------------
     local function fileFor(tr) return FOLDER .. "/" .. tr.src .. "_" .. (tostring(tr.id):gsub("[^%w]", "")) .. ".mp3" end
     local function ensureFile(tr, onProg)
+        if tr.url and tostring(tr.url):match("^rbxassetid://") then return tr.url end
         local path = fileFor(tr)
         if S.isF(path) then return path end
         if tr.src == "url" then path = FOLDER .. "/u_" .. tostring(#tr.url) .. "_" .. tostring(tr.id) .. (tr.url:lower():find("%.ogg") and ".ogg" or ".mp3") end
@@ -15054,7 +15055,9 @@ pcall(function()
             if my ~= M.token then return end
             M.buffering = false
             local asset
-            if path then local ok, a = pcall(function() return S.getCustomAsset(path) end); if ok then asset = a end end
+            local isRbx = path and tostring(path):match("^rbxassetid://") ~= nil
+            if isRbx then asset = path
+            elseif path then local ok, a = pcall(function() return S.getCustomAsset(path) end); if ok then asset = a end end
             if not asset then
                 setStatus("Could not load - skipping")
                 task.wait(1.2)
@@ -15064,9 +15067,9 @@ pcall(function()
             pcall(function() snd:Stop() end)
             snd.SoundId = asset
             local t0 = tick()
-            while not snd.IsLoaded and tick() - t0 < 14 and my == M.token do task.wait(0.05) end
+            while not snd.IsLoaded and tick() - t0 < (isRbx and 6 or 14) and my == M.token do task.wait(0.05) end
             if my ~= M.token then return end
-            if not snd.IsLoaded then setStatus("Load timeout - skipping"); task.wait(1); if my == M.token and not fromRemote then M.next(true) end; return end
+            if not snd.IsLoaded then setStatus(isRbx and "This Roblox audio is private / blocked - skipping" or "Load timeout - skipping"); task.wait(1); if my == M.token and not fromRemote then M.next(true) end; return end
             snd.TimePosition = math.max(0, startPos or 0)
             snd.Volume = M.vol
             snd:Play()
@@ -15142,7 +15145,7 @@ pcall(function()
     local closeBtn = mk("TextButton", topRow, { Size = UDim2.fromOffset(24, 24), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 1), BackgroundColor3 = ROW, Text = "x", TextColor3 = Colors.Danger, Font = Enum.Font.GothamBlack, TextSize = 12, AutoButtonColor = false, ZIndex = 282, Corner = UDim.new(1, 0) })
 
     local searchWrap = mk("Frame", panel, { Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, 40), BackgroundColor3 = rgb(40, 40, 46), ZIndex = 281, Corner = UDim.new(1, 0) })
-    local box = mk("TextBox", searchWrap, { Size = UDim2.new(1, -76, 1, 0), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1, Text = "", PlaceholderText = "Search songs, artists... or paste an mp3 link", PlaceholderColor3 = rgb(140, 145, 155), TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamMedium, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, ZIndex = 282 })
+    local box = mk("TextBox", searchWrap, { Size = UDim2.new(1, -76, 1, 0), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1, Text = "", PlaceholderText = "Song / artist, mp3 link, Roblox audio ID, or type: game", PlaceholderColor3 = rgb(140, 145, 155), TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamMedium, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, ZIndex = 282 })
     local goBtn = mk("TextButton", searchWrap, { Size = UDim2.fromOffset(58, 22), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), BackgroundColor3 = GREEN, Text = "SEARCH", TextColor3 = rgb(0, 0, 0), Font = Enum.Font.GothamBlack, TextSize = 9, AutoButtonColor = false, ZIndex = 282, Corner = UDim.new(1, 0) })
 
     local list = mk("ScrollingFrame", panel, { Size = UDim2.new(1, -20, 1, -170), Position = UDim2.fromOffset(10, 76), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = GREEN,
@@ -15348,6 +15351,39 @@ pcall(function()
     function M.doSearch(q) return doSearchImpl(q) end
     local function doSearch(q)
         q = (q or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        local ql = q:lower()
+        if ql == "game" or ql == "/game" or ql == "game music" then
+            note("Scanning this game for music...")
+            task.spawn(function()
+                local out, seen = {}, {}
+                for _, d in ipairs(game:GetDescendants()) do
+                    if d:IsA("Sound") and d.SoundId ~= "" and d.Name ~= "TXR_MusicPlayer" then
+                        local id = tostring(d.SoundId):match("(%d%d%d+)")
+                        if id and not seen[id] then
+                            seen[id] = true
+                            table.insert(out, { src = "rb", id = id, title = (d.Name ~= "Sound" and d.Name) or ((d.Parent and d.Parent.Name) or "Game sound"), artist = "Found in this game", cover = nil, dur = math.floor(d.TimeLength or 0), url = "rbxassetid://" .. id, full = true })
+                        end
+                    end
+                end
+                M.results = out
+                if M.view == "search" then if #out == 0 then note("No sounds found in this game.") else renderResults() end end
+            end)
+            return
+        end
+        local rid = q:match("^rbxassetid://(%d+)") or q:match("/library/(%d+)") or q:match("[?&]id=(%d+)") or q:match("^(%d%d%d%d%d%d+)$")
+        if rid then
+            local tr = { src = "rb", id = rid, title = "Roblox audio " .. rid, artist = "Roblox library", url = "rbxassetid://" .. rid, dur = 0, full = true }
+            task.spawn(function()
+                local ok, info = pcall(function() return game:GetService("MarketplaceService"):GetProductInfo(tonumber(rid)) end)
+                if ok and info and info.Name then
+                    tr.title = clean(info.Name)
+                    tr.artist = clean(info.Creator and info.Creator.Name or "Roblox library")
+                    if refreshNow and M.cur == tr then refreshNow() end
+                end
+            end)
+            M.setQueue({ tr }, 1)
+            return
+        end
         if q:match("^https?://") then
             local tr = { src = "url", id = tostring(#q) .. tostring(os.time()), title = (q:match("([^/]+)$") or "Direct link"):sub(1, 60), artist = "Direct link", url = q, dur = 0, full = true }
             M.setQueue({ tr }, 1)
