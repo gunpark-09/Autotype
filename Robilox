@@ -7324,36 +7324,74 @@ pcall(function()
         return cut .. "…"
     end
 
+    -- Multi-provider RACE: every free endpoint is asked at the same time, the first good answer wins
+    local function stripThink(t)
+        t = t:gsub("<think>.-</think>", "")
+        t = t:gsub("^%s+", ""):gsub("%s+$", "")
+        return t
+    end
+    local function openAIText(body)
+        local ok, dec = pcall(function() return Svc.Http:JSONDecode(body) end)
+        if ok and type(dec) == "table" and type(dec.choices) == "table" and dec.choices[1] then
+            local m = dec.choices[1].message
+            if type(m) == "table" and type(m.content) == "string" then return m.content end
+        end
+        return nil
+    end
     local function askLLM(sys, userText, history)
         if not S.req then return nil end
         local seed = tostring(math.random(100000, 9999999))
         local msgs = { { role = "system", content = sys } }
         for _, h in ipairs(history or {}) do table.insert(msgs, h) end
         table.insert(msgs, { role = "user", content = userText })
-        for _, model in ipairs({ "openai", "mistral", "llama" }) do
+
+        local function okRes(res) return res and (res.StatusCode == 200 or res.Status == 200) and type(res.Body) == "string" end
+        local function postOpenAI(url, model, authHeader)
+            local headers = { ["Content-Type"] = "application/json", ["User-Agent"] = "TXR-Client/" .. seed }
+            if authHeader then headers["Authorization"] = authHeader end
             local ok, res = pcall(function()
-                return S.req({
-                    Url = "https://text.pollinations.ai/", Method = "POST",
-                    Headers = { ["Content-Type"] = "application/json", ["User-Agent"] = "TXR-Client/" .. seed },
-                    Body = Svc.Http:JSONEncode({ messages = msgs, model = model, seed = tonumber(seed), private = true })
-                })
+                return S.req({ Url = url, Method = "POST", Headers = headers,
+                    Body = Svc.Http:JSONEncode({ model = model, messages = msgs, max_tokens = 260, temperature = 0.7, stream = false }) })
             end)
-            if ok and res and (res.StatusCode == 200 or res.Status == 200) then
-                local t = cleanBody(res.Body)
-                if t then return t end
+            if ok and okRes(res) then
+                local t = openAIText(res.Body)
+                if t then return cleanBody(stripThink(t)) end
             end
+            return nil
         end
-        local ok2, res2 = pcall(function()
-            return S.req({
-                Url = "https://text.pollinations.ai/" .. Svc.Http:UrlEncode(userText) .. "?model=mistral&seed=" .. seed .. "&system=" .. Svc.Http:UrlEncode(sys),
-                Method = "GET", Headers = { ["User-Agent"] = "Mozilla/5.0", ["Accept"] = "text/plain" }
-            })
-        end)
-        if ok2 and res2 and (res2.StatusCode == 200 or res2.Status == 200) then
-            local t = cleanBody(res2.Body)
-            if t then return t end
+        local providers = {
+            function() return postOpenAI("https://api.llm7.io/v1/chat/completions", "gpt-4.1-nano-2025-04-14", "Bearer unused") end,
+            function() return postOpenAI("https://blockrun.ai/api/v1/chat/completions", "nvidia/gpt-oss-120b", nil) end,
+            function() return postOpenAI("https://blockrun.ai/api/v1/chat/completions", "nvidia/mistral-nemotron", nil) end,
+            function()
+                local ok, res = pcall(function()
+                    return S.req({ Url = "https://text.pollinations.ai/", Method = "POST",
+                        Headers = { ["Content-Type"] = "application/json", ["User-Agent"] = "TXR-Client/" .. seed },
+                        Body = Svc.Http:JSONEncode({ messages = msgs, model = "openai", seed = tonumber(seed), private = true }) })
+                end)
+                if ok and okRes(res) then return cleanBody(res.Body) end
+                return nil
+            end,
+            function()
+                local ok, res = pcall(function()
+                    return S.req({ Url = "https://text.pollinations.ai/" .. Svc.Http:UrlEncode(userText:sub(1, 600)) .. "?model=mistral&seed=" .. seed .. "&system=" .. Svc.Http:UrlEncode(sys:sub(1, 400)),
+                        Method = "GET", Headers = { ["User-Agent"] = "Mozilla/5.0", ["Accept"] = "text/plain" } })
+                end)
+                if ok and okRes(res) then return cleanBody(res.Body) end
+                return nil
+            end,
+        }
+        local winner, finished = nil, 0
+        for _, fn in ipairs(providers) do
+            task.spawn(function()
+                local ok, r = pcall(fn)
+                if ok and type(r) == "string" and r ~= "" and not winner then winner = r end
+                finished = finished + 1
+            end)
         end
-        return nil
+        local t0 = tick()
+        while not winner and finished < #providers and (tick() - t0) < 16 do task.wait(0.05) end
+        return winner
     end
 
     -- safe recursive-descent calculator (no loadstring)
@@ -11188,7 +11226,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V11 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V12 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -14135,5 +14173,267 @@ pcall(function()
         end
         am:GetPropertyChangedSignal("Visible"):Connect(fit)
         am:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+    end
+end)
+
+-- =========================================================
+-- 💫 TXR V12 ENGINES: Reaction Ownership (no removing other people's reactions), WhatsApp-style
+--    reaction pills with counts + shine, long-press "Reacted by" panel with smart animation
+-- =========================================================
+pcall(function()
+    local me = lp.Name:lower()
+    S.__reactors = S.__reactors or {}   -- canon -> emoji -> low -> disp
+    S.__myReacts = S.__myReacts or {}   -- msgId|emoji -> true
+    S.__txLongPress = 0
+
+    local function canonOf(msgId)
+        local i = S.__canonByKey and S.__canonByKey[msgId]
+        if i then return "c~" .. i.a .. "~" .. (i.t:gsub("|", "_")) end
+        return nil
+    end
+    local function setReactor(canon, emoji, low, disp, on)
+        if not canon then return end
+        local e = S.__reactors[canon]
+        if not e then e = {}; S.__reactors[canon] = e end
+        local r = e[emoji]
+        if not r then r = {}; e[emoji] = r end
+        r[low] = on and (disp or low) or nil
+    end
+    local function reactorList(canon, emoji)
+        local out = {}
+        local r = canon and S.__reactors[canon] and S.__reactors[canon][emoji]
+        if r then for low, disp in pairs(r) do table.insert(out, { low = low, disp = disp }) end end
+        table.sort(out, function(a, b) return a.low < b.low end)
+        return out
+    end
+    local function keyOfCard(card)
+        for k, v in pairs(S.cardWrapperById) do if v == card then return k end end
+        return nil
+    end
+    local function cardOfDesc(inst)
+        local p = inst
+        while p and p ~= UI.gui do
+            if p:GetAttribute("ChatScope") ~= nil then return p end
+            p = p.Parent
+        end
+        return nil
+    end
+
+    -- ---------- pill styling + counts ----------
+    local function shine(btn)
+        pcall(function()
+            local sh = mk("Frame", btn, { Size = UDim2.fromScale(0.45, 1.4), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(-0.6, 0, 0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.7, BorderSizePixel = 0, Rotation = 18, ZIndex = (btn.ZIndex or 50) + 1 })
+            mk("UIGradient", sh, { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.15), NumberSequenceKeypoint.new(1, 1) }) })
+            Svc.Tween:Create(sh, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { Position = UDim2.new(1.2, 0, 0.5, 0) }):Play()
+            task.delay(0.8, function() if sh then sh:Destroy() end end)
+        end)
+    end
+    local function refreshCard(card, canon)
+        pcall(function()
+            if not card or not card.Parent then return end
+            for _, d in ipairs(card:GetDescendants()) do
+                if d:IsA("TextButton") and d.Name:sub(1, 6) == "React_" then
+                    local emoji = d.Name:sub(7)
+                    local n = #reactorList(canon, emoji)
+                    local want = emoji .. ((n > 1) and (" " .. n) or "")
+                    if d.Text ~= want then
+                        d.Text = want
+                        if n > 1 then shine(d) end
+                    end
+                end
+            end
+        end)
+    end
+
+    -- ---------- "Reacted by" panel ----------
+    local function closeWho()
+        local p = S.__whoPanel
+        S.__whoPanel = nil
+        if p and p.Parent then
+            local sc2 = p:FindFirstChildOfClass("UIScale")
+            if sc2 then Svc.Tween:Create(sc2, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.7 }):Play() end
+            Svc.Tween:Create(p, TweenInfo.new(0.16), { BackgroundTransparency = 1 }):Play()
+            task.delay(0.18, function() if p then p:Destroy() end end)
+        end
+    end
+    local function showWho(btn)
+        pcall(function()
+            closeWho()
+            local emoji = btn.Name:sub(7)
+            local card = cardOfDesc(btn)
+            local key = card and keyOfCard(card)
+            local canon = key and canonOf(key)
+            local list = reactorList(canon, emoji)
+            if #list == 0 then
+                if key and S.__myReacts[key .. "|" .. emoji] then list = { { low = me, disp = lp.DisplayName } }
+                else list = { { low = "?", disp = "Someone" } } end
+            end
+            local mf = UI.mainFrame
+            local k = (mf.AbsoluteSize.X > 0 and mf.Size.X.Offset > 0) and (mf.AbsoluteSize.X / mf.Size.X.Offset) or 1
+            local shown = math.min(#list, 6)
+            local w, h = 210, 42 + shown * 30 + ((#list > shown) and 16 or 0)
+            local rel = (btn.AbsolutePosition - mf.AbsolutePosition) / k
+            local x = math.clamp(rel.X - 10, 8, mf.Size.X.Offset - w - 8)
+            local y = math.clamp(rel.Y - h - 6, 40, mf.Size.Y.Offset - h - 8)
+            local panel = mk("Frame", mf, { Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(x, y), BackgroundColor3 = rgb(13, 19, 31), BackgroundTransparency = 1, ZIndex = 485, Corner = UDim.new(0, 14), Stroke = { Thickness = 1.3, Color = Colors.Primary, Transparency = 0.25 } })
+            S.__whoPanel = panel
+            local scl = mk("UIScale", panel, { Scale = 0.55 })
+            Svc.Tween:Create(scl, TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+            Svc.Tween:Create(panel, TweenInfo.new(0.2), { BackgroundTransparency = 0.03 }):Play()
+            local head = mk("TextLabel", panel, { Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(12, 6), BackgroundTransparency = 1, Text = emoji .. "  " .. sc("Reacted by") .. "  •  " .. #list, TextColor3 = Colors.Text, Font = Enum.Font.GothamBlack, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 486 })
+            for i = 1, shown do
+                local it = list[i]
+                local row = mk("Frame", panel, { Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(18, 38 + (i - 1) * 30), BackgroundColor3 = rgb(20, 28, 44), BackgroundTransparency = 1, ZIndex = 486, Corner = UDim.new(0, 10) })
+                local av = mk("ImageLabel", row, { Size = UDim2.fromOffset(20, 20), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), BackgroundColor3 = rgb(26, 34, 52), ImageTransparency = 1, BackgroundTransparency = 1, ZIndex = 487, Corner = UDim.new(1, 0) })
+                local plr = (it.low ~= "?") and findPlayerCI(it.low) or nil
+                local uid = (it.low == me and lp.UserId) or (plr and plr.UserId) or S.userIdCache[it.low]
+                if uid then av.Image = string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=60&h=60", uid) end
+                local nm = mk("TextLabel", row, { Size = UDim2.new(1, -62, 1, 0), Position = UDim2.fromOffset(30, 0), BackgroundTransparency = 1, Text = (it.low == me) and (it.disp .. "  (You)") or it.disp, TextColor3 = Colors.Text, TextTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 487 })
+                local em = mk("TextLabel", row, { Size = UDim2.fromOffset(22, 22), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), BackgroundTransparency = 1, Text = emoji, TextTransparency = 1, Font = Enum.Font.SourceSans, TextSize = 14, ZIndex = 487 })
+                task.delay(0.12 + i * 0.07, function()
+                    if not row.Parent then return end
+                    local ti = TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+                    row.Position = UDim2.fromOffset(6, 38 + (i - 1) * 30)
+                    Svc.Tween:Create(row, ti, { Position = UDim2.fromOffset(8, 38 + (i - 1) * 30), BackgroundTransparency = 0.35 }):Play()
+                    Svc.Tween:Create(nm, ti, { TextTransparency = 0 }):Play()
+                    Svc.Tween:Create(em, ti, { TextTransparency = 0 }):Play()
+                    Svc.Tween:Create(av, ti, { ImageTransparency = 0, BackgroundTransparency = 0 }):Play()
+                end)
+            end
+            if #list > shown then
+                mk("TextLabel", panel, { Size = UDim2.new(1, -20, 0, 14), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -4), BackgroundTransparency = 1, Text = "+" .. (#list - shown) .. " more", TextColor3 = Colors.SubText, Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 486 })
+            end
+            task.delay(4.5, function() if S.__whoPanel == panel then closeWho() end end)
+        end)
+    end
+    Svc.UIS.InputBegan:Connect(function(input)
+        local p = S.__whoPanel
+        if not p or not p.Parent then return end
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            local pos, ps, pz = input.Position, p.AbsolutePosition, p.AbsoluteSize
+            if not (pos.X >= ps.X and pos.X <= ps.X + pz.X and pos.Y >= ps.Y and pos.Y <= ps.Y + pz.Y) then closeWho() end
+        end
+    end)
+
+    -- ---------- hook every reaction pill (style + long press) ----------
+    local function hookBtn(btn)
+        if btn:GetAttribute("TXRHooked") then return end
+        btn:SetAttribute("TXRHooked", true)
+        pcall(function()
+            btn.AutomaticSize = Enum.AutomaticSize.X
+            btn.Size = UDim2.fromOffset(0, 20)
+            btn.ClipsDescendants = true
+            mk("UIPadding", btn, { PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 3) })
+            local cont = btn.Parent
+            if cont and not cont:GetAttribute("TXRStyled") then
+                cont:SetAttribute("TXRStyled", true)
+                mk("UIGradient", cont, { Color = ColorSequence.new(rgb(255, 255, 255), rgb(168, 180, 215)), Rotation = 90 })
+                local st = cont:FindFirstChildOfClass("UIStroke")
+                if st then st.Color = Colors.Purple; st.Transparency = 0.2; st.Thickness = 1.3 end
+            end
+            shine(btn)
+        end)
+        local downId = 0
+        btn.MouseButton1Down:Connect(function()
+            downId = downId + 1
+            local my = downId
+            task.delay(0.42, function()
+                if downId == my and btn.Parent then
+                    S.__txLongPress = os.clock()
+                    pcall(function() btn.Interactable = false end)
+                    task.delay(0.4, function() if btn.Parent then pcall(function() btn.Interactable = true end) end end)
+                    showWho(btn)
+                end
+            end)
+        end)
+        local function cancel() downId = downId + 1 end
+        btn.MouseButton1Up:Connect(cancel)
+        btn.MouseLeave:Connect(cancel)
+        task.defer(function()
+            local card = cardOfDesc(btn)
+            local key = card and keyOfCard(card)
+            if key then refreshCard(card, canonOf(key)) end
+        end)
+    end
+    UI.gui.DescendantAdded:Connect(function(inst)
+        if inst:IsA("TextButton") and inst.Name:sub(1, 6) == "React_" then task.defer(hookBtn, inst) end
+    end)
+    for _, d in ipairs(UI.gui:GetDescendants()) do
+        if d:IsA("TextButton") and d.Name:sub(1, 6) == "React_" then hookBtn(d) end
+    end
+
+    -- ---------- ownership: you can only remove YOUR reaction; clicking someone else's = join it ----------
+    local prevBR = broadcastReactionPacket
+    broadcastReactionPacket = function(msgId, emojiStr, isRemoving)
+        local mkey = tostring(msgId) .. "|" .. tostring(emojiStr)
+        local canon = canonOf(msgId)
+        local function refresh()
+            task.delay(0.06, function() refreshCard(S.cardWrapperById[msgId], canon) end)
+        end
+        if isRemoving then
+            local mine = S.__myReacts[mkey]
+            local afterLong = (os.clock() - (S.__txLongPress or 0)) < 1.0
+            if (not mine) or afterLong then
+                if (not mine) and not afterLong then
+                    S.__myReacts[mkey] = true
+                    setReactor(canon, emojiStr, me, lp.DisplayName, true)
+                    prevBR(msgId, emojiStr, false)
+                end
+                task.delay(0.34, function()
+                    S.removedReactionState[tostring(msgId) .. "_" .. tostring(emojiStr)] = nil
+                    local hk = S.cardReactionHooks[msgId]
+                    if hk then pcall(hk, emojiStr, false) end
+                    refresh()
+                end)
+                return
+            end
+            S.__myReacts[mkey] = nil
+            setReactor(canon, emojiStr, me, lp.DisplayName, false)
+            prevBR(msgId, emojiStr, true)
+            refresh()
+            return
+        end
+        S.__myReacts[mkey] = true
+        setReactor(canon, emojiStr, me, lp.DisplayName, true)
+        prevBR(msgId, emojiStr, false)
+        refresh()
+    end
+
+    -- remote reactions: remember WHO reacted (canonical packets carry the sender)
+    local function findCardByCanon(cid)
+        local au, tx = cid:match("^c~(.-)~(.*)$")
+        if not au then return nil end
+        local needle = (au .. " " .. tx):lower()
+        local best, bestSeq = nil, -1
+        for _, card in pairs(S.cardWrapperById) do
+            if card and card.Parent then
+                local blob = card:GetAttribute("SearchBlob")
+                if type(blob) == "string" and blob:lower():find(needle, 1, true) then
+                    local sq = card:GetAttribute("TXRSeq") or 0
+                    if sq >= bestSeq then best, bestSeq = card, sq end
+                end
+            end
+        end
+        return best
+    end
+    local prevHookR2 = checkAndTriggerDynamicIslandPacket
+    checkAndTriggerDynamicIslandPacket = function(msgStr, rawUserField, isReplay)
+        if type(msgStr) == "string" then
+            local un = false
+            local cid, em = msgStr:match("^__REACT__:(c~[^|]+)|(.*)$")
+            if not cid then
+                cid, em = msgStr:match("^__UNREACT__:(c~[^|]+)|(.*)$")
+                un = (cid ~= nil)
+            end
+            if cid then
+                local nm = tostring(rawUserField or ""):match("^(.-)::") or tostring(rawUserField or "")
+                local disp = tostring(rawUserField or ""):match("^.-::(.*)$") or nm
+                if nm:lower() ~= me then
+                    setReactor(cid, em, nm:lower(), disp, not un)
+                    task.delay(0.15, function() refreshCard(findCardByCanon(cid), cid) end)
+                end
+            end
+        end
+        return prevHookR2(msgStr, rawUserField, isReplay)
     end
 end)
