@@ -85,7 +85,8 @@ end)
 
 -- 👑 ADMIN ACCESS CONTROL SYSTEM (ADD/REMOVE USER IDs HERE) 👑
 local ADMIN_USER_IDS = {
-    [9685785248] = true, -- Tumhari Main ID (Ashu Papa)
+    [9685785248]= true, -- Tumhari Main ID (Ashu Papa)
+    [11058231365]= true, -- frnd
 }
 
 local function checkAdminAccess(player)
