@@ -11226,7 +11226,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V25 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V27 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -14875,31 +14875,11 @@ pcall(function()
     M.alive = alive
     local PROXY = tostring(S.MUSIC_PROXY or "")   -- optional: set S.MUSIC_PROXY = "https://your-server/proxy?url=" to route music APIs through your own server
     local function PX(u) if PROXY ~= "" then return PROXY .. Svc.Http:UrlEncode(u) end return u end
-    local active = {}
-    local function acquire()
-        local t0 = tick()
-        while true do
-            local n, now = 0, tick()
-            for k, t in pairs(active) do if now - t > 40 then active[k] = nil else n = n + 1 end end
-            if n < 4 or now - t0 > 20 then break end
-            task.wait(0.03)
-        end
-        local id = {}
-        active[id] = tick()
-        return id
-    end
-    local function req(opts, timeout)
-        local id = acquire()
-        local done, res = false, nil
-        task.spawn(function()
-            local ok, r = pcall(S.req, opts)
-            if ok then res = r end
-            active[id] = nil
-            done = true
-        end)
-        local t0 = tick()
-        while not done and tick() - t0 < (timeout or 18) do task.wait(0.03) end
-        return res
+    local function req(opts, timeout)   -- plain direct call (the method that worked), no thread juggling
+        local ok, r = pcall(S.req, opts)
+        if ok and r then return r end
+        if not ok then M.lastErr = "req error" end
+        return nil
     end
     local cache = {}
     local function get(url, timeout)
@@ -14917,28 +14897,23 @@ pcall(function()
         function(u) return "https://corsproxy.io/?" .. Svc.Http:UrlEncode(u) end,
     }
     local function raceGet(url, timeout, valid)
-        local result, finished = nil, 0
-        local total = 1 + #PROXIES
-        local function try(u, delay)
-            task.spawn(function()
-                if delay > 0 then task.wait(delay) end
-                if not result and alive() then
-                    local res = req({ Url = u, Method = "GET", Headers = { ["User-Agent"] = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36" } }, timeout)
-                    local body = res and res.Body
-                    local code = res and (res.StatusCode or res.Status)
-                    if body and #body > 0 and (code == 200 or code == nil) and (not valid or valid(body)) then
-                        if not result then result = body end
-                    elseif res then M.lastErr = "HTTP " .. tostring(code)
-                    else M.lastErr = "no reply" end
-                end
-                finished = finished + 1
-            end)
+        local function okBody(body, code)
+            return body and #body > 0 and (code == nil or code == 200) and (not valid or valid(body))
         end
-        try(PX(url), 0)
-        for i, f in ipairs(PROXIES) do try(f(url), 1.2 * i) end
-        local t0 = tick()
-        while not result and finished < total and tick() - t0 < timeout + 4 do task.wait(0.03) end
-        return result
+        local res = req({ Url = PX(url), Method = "GET", Headers = { ["User-Agent"] = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36" } }, timeout)
+        if res then
+            local code = res.StatusCode or res.Status
+            if okBody(res.Body, code) then return res.Body end
+            M.lastErr = "HTTP " .. tostring(code)
+        else
+            M.lastErr = "no reply"
+        end
+        if not alive() then return nil end
+        local ok, body = pcall(function() return game:HttpGet(PX(url), true) end)
+        if ok and type(body) == "string" and okBody(body, nil) then return body end
+        local r2 = req({ Url = PROXIES[1](url), Method = "GET" }, timeout)
+        if r2 and okBody(r2.Body, r2.StatusCode or r2.Status) then return r2.Body end
+        return nil
     end
     local function jsonOk(b) return b:match("^%s*[%{%[]") ~= nil end
     local NETC = FOLDER .. "/net_cache_v1.json"
@@ -15193,6 +15168,7 @@ pcall(function()
         local my = M.token
         M.remote = fromRemote and true or false
         M.cur = tr
+        M.userPause = false
         M.partial, M.waitingFull = false, false
         pcall(function() snd:Stop(); snd.SoundId = "" end)
         M.buffering = true
@@ -15341,8 +15317,10 @@ pcall(function()
     function M.toggle()
         if not M.cur then return end
         if snd.IsPlaying then
+            M.userPause = true
             snd:Pause(); livePacket("pause", snd.TimePosition)
         else
+            M.userPause = false
             snd:Resume(); livePacket("resume", snd.TimePosition)
         end
         if refreshNow then refreshNow() end
@@ -15351,6 +15329,96 @@ pcall(function()
         if not M.cur then return end
         if M.partial then M.waitingFull = true; setStatus("Loading the rest...") return end
         M.next(true)
+    end)
+
+    -- ===== WATCHDOG ENGINE: fixes "music stops after a few minutes", frozen audio, dead network, file clutter =====
+    M.wd = { lastPos = -1, still = 0, fixes = 0, lastFix = 0 }
+    local function recoverSound(why)
+        local cur = M.cur
+        if not cur or M.buffering then return end
+        if tick() - M.wd.lastFix < 8 then return end
+        M.wd.lastFix = tick()
+        M.wd.fixes = M.wd.fixes + 1
+        local pos = 0
+        pcall(function() pos = snd.TimePosition end)
+        setStatus("Auto-fixing (" .. why .. ")...")
+        local id = snd.SoundId
+        local my = M.token
+        task.spawn(function()
+            local okAgain = false
+            if id and id ~= "" then
+                pcall(function() snd:Stop(); snd.SoundId = ""; task.wait(0.15); snd.SoundId = id end)
+                local t0 = tick()
+                while not snd.IsLoaded and tick() - t0 < 6 and my == M.token do task.wait(0.05) end
+                if my ~= M.token then return end
+                if snd.IsLoaded then
+                    pcall(function() snd.TimePosition = math.min(pos, math.max(0, snd.TimeLength - 0.5)); snd.Volume = M.vol; snd:Play() end)
+                    task.wait(1.2)
+                    okAgain = snd.IsPlaying
+                end
+            end
+            if not okAgain and my == M.token then   -- rebuild from scratch: re-fetch the file and resume at the same second
+                M.play(cur, pos, M.remote)
+            elseif okAgain then
+                setStatus(cur.full and "Playing  •  full track" or "Playing  •  30s preview")
+            end
+        end)
+    end
+    task.spawn(function()
+        while alive() do
+            task.wait(2.5)
+            local cur = M.cur
+            if cur and not M.buffering and not M.userPause and snd.IsLoaded and (not M.partial) then
+                local pos = snd.TimePosition
+                local len = snd.TimeLength
+                if snd.IsPlaying then
+                    if math.abs(pos - M.wd.lastPos) < 0.05 then M.wd.still = M.wd.still + 1 else M.wd.still = 0 end
+                    M.wd.lastPos = pos
+                    if M.wd.still >= 3 then M.wd.still = 0; recoverSound("frozen") end
+                else
+                    M.wd.still = 0
+                    if len > 0 and pos < len - 1.5 and (M.remote or M.queue[M.idx] == cur or true) and snd.Volume > 0 then
+                        M.wd.dead = (M.wd.dead or 0) + 1
+                        if M.wd.dead >= 2 then M.wd.dead = 0; recoverSound("stopped") end
+                    end
+                end
+            else
+                M.wd.still, M.wd.dead = 0, 0
+            end
+        end
+    end)
+    -- keep the folder small & remove half-files (Delta/Roblox slow down when hundreds of custom assets pile up)
+    local function trimFiles()
+        local lf = listfiles
+        local df = delfile
+        if not (lf and df) then return end
+        pcall(function()
+            local keep = {}
+            for _, e in pairs(dlIndex) do keep[fileFor(e)] = true end
+            for _, t in ipairs(M.queue or {}) do if t.src and t.id then keep[fileFor(t)] = true end end
+            if M.cur and M.cur.src and M.cur.id then keep[fileFor(M.cur)] = true end
+            local files, n = lf(FOLDER), 0
+            for _, f in ipairs(files) do
+                local name = tostring(f):gsub("\\", "/")
+                if name:find("%.mp3$") or name:find("%.ogg$") then
+                    local rel = FOLDER .. "/" .. name:match("([^/]+)$")
+                    if name:find("%.part%.mp3$") then
+                        if not (M.partial and M.cur and fileFor(M.cur):gsub("%.mp3$", ".part.mp3") == rel) then pcall(df, f) end
+                    elseif not keep[rel] then
+                        n = n + 1
+                        if n > 25 then pcall(df, f) end
+                    end
+                end
+            end
+        end)
+    end
+    M.trimFiles = trimFiles
+    task.spawn(function()
+        task.wait(20)
+        while alive() do
+            if not M.buffering and not (M.dl and M.dl.running) then trimFiles() end
+            task.wait(90)
+        end
     end)
 
     -- ---------------- UI ----------------
@@ -15934,7 +16002,7 @@ pcall(function()
     M.dl = { running = false, stop = false, done = 0, total = 0, fail = 0, label = "" }
     local function dlText()
         local d = M.dl
-        if d.running then return string.format("Downloading %s  %d/%d  (failed %d)   - keep this window open", d.label, d.done, d.total, d.fail) end
+        if d.running then return string.format("Downloading %s  %d/%d  (failed %d)   now: %s\nKeep this window open. First songs can take ~10s each.", d.label, d.done, d.total, d.fail, tostring(d.now or "")) end
         if d.total > 0 then return string.format("Finished %s: %d saved, %d failed. Tap songs - they play from your device now.", d.label, d.done, d.fail) end
         return "Tip: DOWNLOAD saves songs on your device once, then they play instantly with no loading."
     end
@@ -15966,6 +16034,7 @@ pcall(function()
                     if dlHas(stub) then
                         d.done = d.done + 1
                     else
+                        d.now = stub.title
                         local found = dlResolve(stub)
                         local okFile = false
                         if found then
@@ -15978,9 +16047,9 @@ pcall(function()
                         end
                         if okFile then d.done = d.done + 1 else d.fail = d.fail + 1 end
                         if d.done % 8 == 0 then dlSave() end
-                        if d.fail >= 12 and d.done == 0 then   -- nothing works: network is blocked, stop wasting time
+                        if d.fail >= 3 and d.done == 0 then   -- nothing works: network is blocked, stop wasting time
                             d.stop = true
-                            d.label = d.label .. " (network blocked: " .. tostring(M.lastErr) .. ")"
+                            d.label = d.label .. " (network blocked: " .. tostring(M.lastErr) .. " - tap NET TEST)"
                         end
                     end
                     dlRefreshLabel()
@@ -16021,6 +16090,41 @@ pcall(function()
         end, rgb(30, 120, 70))
         btn("⬇ ALL INTL", function() dlRun(allStubs(INTL), "ALL INTERNATIONAL") end, rgb(30, 120, 70))
         btn("✖ STOP", function() M.dl.stop = true end, rgb(150, 40, 40))
+        btn("🔧 NET TEST", function()
+            if M.dl.testing then return end
+            M.dl.testing = true
+            task.spawn(function()
+                local lines = {}
+                local hosts = {
+                    { "Deezer", "https://api.deezer.com/chart/0/tracks?limit=1" },
+                    { "Audius", "https://api.audius.co/v1/tracks/trending?limit=1&app_name=TXR" },
+                    { "Jamendo", "https://api.jamendo.com/v3.0/tracks/?client_id=709fa152&format=json&limit=1" },
+                    { "RobloxDen", "https://robloxden.com/music-codes" },
+                }
+                local function show() if M.dl.lbl and M.dl.lbl.Parent then M.dl.lbl.Size = UDim2.new(1, 0, 0, 90); M.dl.lbl.Text = table.concat(lines, "\n") end end
+                for _, h in ipairs(hosts) do
+                    local r1, r2 = "req: timeout", "HttpGet: timeout"
+                    local t0 = tick()
+                    local d1, d2 = false, false
+                    task.spawn(function()
+                        local ok, r = pcall(S.req, { Url = h[2], Method = "GET" })
+                        if ok and r then r1 = "req: HTTP " .. tostring(r.StatusCode or r.Status) .. " " .. string.format("%.1fs", tick() - t0) elseif not ok then r1 = "req: error" else r1 = "req: nil" end
+                        d1 = true
+                    end)
+                    task.spawn(function()
+                        local ok, r = pcall(function() return game:HttpGet(h[2], true) end)
+                        if ok and type(r) == "string" then r2 = "HttpGet: ok " .. string.format("%.1fs", tick() - t0) else r2 = "HttpGet: error" end
+                        d2 = true
+                    end)
+                    while not (d1 and d2) and tick() - t0 < 10 do task.wait(0.1) end
+                    lines[#lines + 1] = h[1] .. "  ->  " .. r1 .. "  |  " .. r2
+                    show()
+                end
+                lines[#lines + 1] = "Test done. Send me a screenshot of this."
+                show()
+                M.dl.testing = false
+            end)
+        end, rgb(60, 60, 120))
         M.dl.lbl = mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, LayoutOrder = 7, Text = dlText(), TextColor3 = rgb(150, 190, 160), Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 282 })
     end
     task.delay(25, function()
@@ -16403,10 +16507,10 @@ pcall(function()
                             M.play(tr, pos + math.max(0, age), true)
                             if M.pillRefresh then M.pillRefresh("Loading...") end
                         elseif state == "pause" then
-                            snd:Pause()
+                            M.userPause = true; snd:Pause()
                         elseif state == "resume" then
                             pcall(function() snd.TimePosition = pos + math.max(0, age) end)
-                            snd:Resume()
+                            M.userPause = false; snd:Resume()
                         elseif state == "stop" then
                             M.token = M.token + 1; pcall(function() snd:Stop() end); M.cur = nil; M.remote = false
                             if refreshNow then refreshNow() end
