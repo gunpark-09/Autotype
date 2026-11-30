@@ -11226,7 +11226,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V27 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V29 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -15138,6 +15138,36 @@ pcall(function()
         if e and S.isF(fileFor(e)) then return e end
         return nil
     end
+    -- ===== SONG PACK: your downloaded files hosted online (set S.MUSIC_PACK = "https://raw.githubusercontent.com/YOU/REPO/main/") =====
+    -- every script user then gets the songs from YOUR host (fast, one file per song, no Deezer/Audius needed)
+    local packIdx
+    local function packBase()
+        local PACK_DEFAULT = ""   -- <== paste your hosted pack link here (ends with /), or set getgenv().TXR_MUSIC_PACK before running
+        local b = tostring(S.MUSIC_PACK or genv.TXR_MUSIC_PACK or PACK_DEFAULT)
+        if b == "" then return nil end
+        if b:sub(-1) ~= "/" then b = b .. "/" end
+        return b
+    end
+    local function packLoad()
+        if packIdx ~= nil then return packIdx end
+        local base = packBase()
+        if not base then packIdx = false; return false end
+        local body = raceGet(base .. "dl_index_v1.json", 15, jsonOk)
+        local ok, d = false, nil
+        if body then ok, d = pcall(function() return Svc.Http:JSONDecode(body) end) end
+        if ok and type(d) == "table" then packIdx = d else packIdx = nil; return false end
+        return packIdx
+    end
+    local function packEntry(stubId)   -- returns a track whose url points at your hosted file
+        local idx = packLoad()
+        local e = idx and idx[stubId]
+        local base = packBase()
+        if not (e and base) then return nil end
+        local c = {}
+        for k, v in pairs(e) do c[k] = v end
+        c.url = base .. fileFor(e):match("([^/]+)$")
+        return c
+    end
     local ui = {}
     if not (S.getCustomAsset and S.writeF and S.isF) then
         task.defer(function() pcall(function() warn("[TXR Music] This executor has no writefile/getcustomasset - only Roblox audio IDs will play.") end) end)
@@ -15149,7 +15179,7 @@ pcall(function()
     local function livePacket(state, pos)
         if not (M.live and isOwner()) then return end
         local tr = M.cur
-        if (state == "play" or state == "pre") and tr then
+        if (state == "play" or state == "pre" or state == "sync") and tr then
             post("__MNOW__:" .. state .. "|" .. os.time() .. "|" .. string.format("%.1f", pos or 0) .. "|" .. tr.src .. "|" .. clean(tr.id) .. "|" .. (tr.dur or 0) .. "|" .. clean(tr.url) .. "|" .. clean(tr.cover or "") .. "|" .. clean(tr.title) .. "|" .. clean(tr.artist) .. "|" .. (M.liveMode == 2 and "A" or "S") .. "|" .. game.JobId)
         else
             post("__MNOW__:" .. state .. "|" .. os.time() .. "|" .. string.format("%.1f", pos or 0))
@@ -15180,6 +15210,10 @@ pcall(function()
             if tr.src == "stub" then   -- built-in list entry: find the real stream now (one quick search)
                 setStatus("Finding song...")
                 local found, fin = dlHas(tr), false
+                if not found then
+                    setStatus("Checking song pack...")
+                    found = packEntry(tr.id)
+                end
                 if found then fin = true end
                 local qq = tr.q or (tr.title .. " " .. tr.artist)
                 local function pick(list)
@@ -15420,6 +15454,24 @@ pcall(function()
             task.wait(90)
         end
     end)
+
+    -- ===== LIVE HEARTBEAT: players who join while a song is already playing get it within seconds (no need to restart) =====
+    M.syncAt = 0
+    task.spawn(function()
+        local lastSend = 0
+        while alive() do
+            task.wait(1)
+            if M.live and isOwner() and M.cur and not M.remote and not M.buffering and snd.IsPlaying then
+                local now = tick()
+                if now - lastSend >= 12 or (M.syncAt > 0 and now >= M.syncAt) then
+                    lastSend = now
+                    M.syncAt = 0
+                    pcall(livePacket, "sync", snd.TimePosition)
+                end
+            end
+        end
+    end)
+    Svc.Players.PlayerAdded:Connect(function() M.syncAt = tick() + 7 end)
 
     -- ---------------- UI ----------------
     local panel = mk("Frame", UI.mainFrame, { Name = "TXRMusicPanel", Size = UDim2.new(1, -16, 1, -54), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 48),
@@ -16090,6 +16142,53 @@ pcall(function()
         end, rgb(30, 120, 70))
         btn("⬇ ALL INTL", function() dlRun(allStubs(INTL), "ALL INTERNATIONAL") end, rgb(30, 120, 70))
         btn("✖ STOP", function() M.dl.stop = true end, rgb(150, 40, 40))
+        btn("📦 GET PACK", function()
+            local d = M.dl
+            if d.running then return end
+            if not packBase() then
+                if d.lbl then d.lbl.Text = "No pack set. Put  getgenv().TXR_MUSIC_PACK = \"https://raw.githubusercontent.com/YOU/REPO/main/\"  above the script, then tap GET PACK." end
+                return
+            end
+            d.running, d.stop, d.done, d.fail, d.total, d.label = true, false, 0, 0, 0, "SONG PACK"
+            task.spawn(function()
+                packIdx = nil
+                local idx = packLoad()
+                if not idx then d.running = false; d.total = 0; if d.lbl then d.lbl.Text = "Could not read the pack index (dl_index_v1.json). Check the link / repo is public." end; return end
+                local list = {}
+                for sid, e in pairs(idx) do table.insert(list, sid) end
+                d.total = #list
+                local i, active = 0, 0
+                local function worker()
+                    active = active + 1
+                    while not d.stop and alive() do
+                        i = i + 1
+                        local sid = list[i]
+                        if not sid then break end
+                        if dlHas({ id = sid }) then d.done = d.done + 1
+                        else
+                            local e = packEntry(sid)
+                            d.now = e and e.title or sid
+                            local path = e and ensureFile(e, nil, nil, function() return d.stop end)
+                            if path then
+                                local keep = {}
+                                for k, v in pairs(e) do keep[k] = v end
+                                dlIndex[sid] = keep; dlDirty = true
+                                d.done = d.done + 1
+                            else d.fail = d.fail + 1 end
+                            if d.done % 8 == 0 then dlSave() end
+                        end
+                        dlRefreshLabel()
+                    end
+                    active = active - 1
+                end
+                for _ = 1, 3 do task.spawn(worker) end
+                task.wait(0.5)
+                while active > 0 and alive() do task.wait(0.4) end
+                dlSave()
+                d.running = false
+                dlRefreshLabel()
+            end)
+        end, rgb(120, 80, 30))
         btn("🔧 NET TEST", function()
             if M.dl.testing then return end
             M.dl.testing = true
@@ -16491,17 +16590,33 @@ pcall(function()
                         if f[11] == "S" and f[12] ~= game.JobId then return end
                         local ls = M.liveState
                         local tr
-                        if state == "pre" or state == "play" then
+                        if state == "pre" or state == "play" or state == "sync" then
                             tr = { src = f[4], id = f[5], dur = tonumber(f[6]) or 0, url = f[7], cover = f[8], title = f[9] or "Live", artist = f[10] or "", full = true }
                             if not (tr.url and tr.url ~= "") then return end
                         end
-                        if state == "play" then M.liveState = { tr = tr, t = t, pos = pos, playing = true }
+                        if state == "play" or state == "sync" then M.liveState = { tr = tr, t = t, pos = pos, playing = true }
                         elseif state == "pause" and ls then ls.playing = false; ls.pos = pos; ls.t = t
                         elseif state == "resume" and ls then ls.playing = true; ls.pos = pos; ls.t = t
                         elseif state == "stop" then M.liveState = nil end
                         if not M.follow then if M.pillRefresh then M.pillRefresh(nil) end return end
                         if state == "pre" then
                             task.spawn(function() pcall(ensureFile, tr) end)
+                        elseif state == "sync" then
+                            local target = pos + math.max(0, age)
+                            local c = M.cur
+                            if c and M.remote and c.src == tr.src and tostring(c.id) == tostring(tr.id) then
+                                -- already on this song: only fix drift
+                                if not M.buffering and snd.IsLoaded and not M.userPause then
+                                    local ok, cp = pcall(function() return snd.TimePosition end)
+                                    if ok and math.abs(cp - target) > 3.5 and not M.partial then pcall(function() snd.TimePosition = target end) end
+                                    if not snd.IsPlaying and target < snd.TimeLength - 1 then pcall(function() snd:Resume() end) end
+                                end
+                            elseif (not c) or M.remote then
+                                -- joined late / missed the start: begin the song at the right second
+                                M.queue = { tr }; M.idx = 1
+                                M.play(tr, target, true)
+                                if M.pillRefresh then M.pillRefresh("Loading...") end
+                            end
                         elseif state == "play" then
                             M.queue = { tr }; M.idx = 1
                             M.play(tr, pos + math.max(0, age), true)
