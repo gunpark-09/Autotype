@@ -11226,7 +11226,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V24 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V25 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -15148,6 +15148,21 @@ pcall(function()
         end
         return nil
     end
+    local DLIDX = FOLDER .. "/dl_index_v1.json"
+    local dlIndex, dlDirty = {}, false
+    pcall(function()
+        if S.isF(DLIDX) then local d = Svc.Http:JSONDecode(S.readF(DLIDX)); if type(d) == "table" then dlIndex = d end end
+    end)
+    local function dlSave()
+        if not dlDirty then return end
+        dlDirty = false
+        pcall(function() S.writeF(DLIDX, Svc.Http:JSONEncode(dlIndex)) end)
+    end
+    local function dlHas(stub)   -- already downloaded? returns the resolved track
+        local e = dlIndex[stub.id]
+        if e and S.isF(fileFor(e)) then return e end
+        return nil
+    end
     local ui = {}
     if not (S.getCustomAsset and S.writeF and S.isF) then
         task.defer(function() pcall(function() warn("[TXR Music] This executor has no writefile/getcustomasset - only Roblox audio IDs will play.") end) end)
@@ -15188,7 +15203,8 @@ pcall(function()
         task.spawn(function()
             if tr.src == "stub" then   -- built-in list entry: find the real stream now (one quick search)
                 setStatus("Finding song...")
-                local found, fin = nil, false
+                local found, fin = dlHas(tr), false
+                if found then fin = true end
                 local qq = tr.q or (tr.title .. " " .. tr.artist)
                 local function pick(list)
                     if found then return end
@@ -15196,12 +15212,12 @@ pcall(function()
                     for _, c in ipairs(list or {}) do if c.url and c.url ~= "" and c.title:lower():find(lt, 1, true) then found = c; return end end
                     if list and list[1] and list[1].url and list[1].url ~= "" then found = list[1] end
                 end
-                searchAll(qq, function(list, final) pick(list); if final then fin = true end end)
+                if not found then searchAll(qq, function(list, final) pick(list); if final then fin = true end end) end
                 local t0 = tick()
                 while not found and not fin and tick() - t0 < 14 and my == M.token do task.wait(0.05) end
                 if my ~= M.token then return end
                 if not found then
-                    setStatus("Not found online - skipping")
+                    setStatus("Not found (" .. tostring(M.lastErr or "net") .. ") - skipping")
                     task.wait(1.0)
                     if my == M.token and not fromRemote then M.next(true) end
                     return
@@ -15914,6 +15930,99 @@ pcall(function()
         for _, n in ipairs(names or {}) do mkChip(n, nil) end
         for _, qq in ipairs(queries or {}) do mkChip(qq[1], qq[2]) end
     end
+    -- ===== DOWNLOAD MANAGER: one-time bulk download, afterwards songs play from the local file (no network) =====
+    M.dl = { running = false, stop = false, done = 0, total = 0, fail = 0, label = "" }
+    local function dlText()
+        local d = M.dl
+        if d.running then return string.format("Downloading %s  %d/%d  (failed %d)   - keep this window open", d.label, d.done, d.total, d.fail) end
+        if d.total > 0 then return string.format("Finished %s: %d saved, %d failed. Tap songs - they play from your device now.", d.label, d.done, d.fail) end
+        return "Tip: DOWNLOAD saves songs on your device once, then they play instantly with no loading."
+    end
+    local function dlRefreshLabel() if M.dl.lbl and M.dl.lbl.Parent then M.dl.lbl.Text = dlText() end end
+    local function dlResolve(stub)
+        local fns = { sDeezer, sAudius, sJamendo }
+        local lt = stub.title:lower():sub(1, 6)
+        for _, fn in ipairs(fns) do
+            local ok, list = pcall(fn, stub.q or (stub.title .. " " .. stub.artist))
+            if ok and type(list) == "table" then
+                for _, c in ipairs(list) do if c.url and c.url ~= "" and c.title:lower():find(lt, 1, true) then return c end end
+                if list[1] and list[1].url and list[1].url ~= "" then return list[1] end
+            end
+        end
+        return nil
+    end
+    local function dlRun(stubs, label)
+        local d = M.dl
+        if d.running then return end
+        d.running, d.stop, d.done, d.fail, d.total, d.label = true, false, 0, 0, #stubs, label
+        task.spawn(function()
+            local idx, active = 0, 0
+            local function worker()
+                active = active + 1
+                while not d.stop and alive() do
+                    idx = idx + 1
+                    local stub = stubs[idx]
+                    if not stub then break end
+                    if dlHas(stub) then
+                        d.done = d.done + 1
+                    else
+                        local found = dlResolve(stub)
+                        local okFile = false
+                        if found then
+                            local path = ensureFile(found, nil, nil, function() return d.stop end)
+                            if path then
+                                dlIndex[stub.id] = { src = found.src, id = found.id, title = found.title, artist = found.artist, cover = found.cover, dur = found.dur, url = found.url, full = found.full }
+                                dlDirty = true
+                                okFile = true
+                            end
+                        end
+                        if okFile then d.done = d.done + 1 else d.fail = d.fail + 1 end
+                        if d.done % 8 == 0 then dlSave() end
+                        if d.fail >= 12 and d.done == 0 then   -- nothing works: network is blocked, stop wasting time
+                            d.stop = true
+                            d.label = d.label .. " (network blocked: " .. tostring(M.lastErr) .. ")"
+                        end
+                    end
+                    dlRefreshLabel()
+                end
+                active = active - 1
+            end
+            for _ = 1, 2 do task.spawn(worker) end
+            task.wait(0.5)
+            while active > 0 and alive() do task.wait(0.4) end
+            dlSave()
+            d.running = false
+            dlRefreshLabel()
+        end)
+    end
+    local function allStubs(names)
+        local out = {}
+        for _, n in ipairs(names) do for _, t in ipairs(catStubs(n) or {}) do table.insert(out, t) end end
+        return out
+    end
+    local function dlBar()
+        local row = mk("Frame", list, { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, LayoutOrder = 6, ZIndex = 282 })
+        mk("UIListLayout", row, { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder })
+        local function btn(txt, fn, col)
+            local b = mk("TextButton", row, { Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = col or ROW, Text = txt, TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBold, TextSize = 10.5, AutoButtonColor = true, ZIndex = 283 })
+            mk("UIPadding", b, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
+            mk("UICorner", b, { CornerRadius = UDim.new(0, 8) })
+            b.MouseButton1Click:Connect(function() pcall(fn); dlRefreshLabel() end)
+        end
+        btn("⬇ THIS LIST", function()
+            local cur = M.ind.active and catStubs(M.ind.active)
+            if cur then dlRun(cur, M.ind.active) end
+        end, rgb(30, 120, 70))
+        btn("⬇ ALL INDIAN", function()
+            local names = {}
+            for _, n in ipairs(INDIAN) do table.insert(names, n) end
+            for _, q in ipairs(INDIAN_Q) do table.insert(names, q[1]) end
+            dlRun(allStubs(names), "ALL INDIAN")
+        end, rgb(30, 120, 70))
+        btn("⬇ ALL INTL", function() dlRun(allStubs(INTL), "ALL INTERNATIONAL") end, rgb(30, 120, 70))
+        btn("✖ STOP", function() M.dl.stop = true end, rgb(150, 40, 40))
+        M.dl.lbl = mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, LayoutOrder = 7, Text = dlText(), TextColor3 = rgb(150, 190, 160), Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 282 })
+    end
     task.delay(25, function()
         if not canUse() then return end
         local warm = {}
@@ -15931,13 +16040,14 @@ pcall(function()
         chipGroup("🇮🇳  INDIAN ARTISTS", INDIAN, 0, true, nil)
         chipGroup("🇮🇳  INDIAN MOODS", nil, 2, false, INDIAN_Q)
         chipGroup("🌍  INTERNATIONAL", INTL, 4, true, nil)
+        dlBar()
         if M.ind.active then
-            mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, LayoutOrder = 6, Text = M.ind.active .. "  •  " .. #M.ind.results .. " songs  (30s previews play instantly, FULL badge = full track)", TextColor3 = rgb(160, 165, 175), Font = Enum.Font.GothamMedium, TextSize = 8.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 282 })
+            mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, LayoutOrder = 8, Text = M.ind.active .. "  •  " .. #M.ind.results .. " songs  (30s previews play instantly, FULL badge = full track)", TextColor3 = rgb(160, 165, 175), Font = Enum.Font.GothamMedium, TextSize = 8.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 282 })
             for i, tr in ipairs(M.ind.results) do
                 trackRow(tr, 10 + i, function() M.setQueue(M.ind.results, i) end, true)
             end
             if #M.ind.results == 0 then
-                mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, LayoutOrder = 8, Text = M.ind.loading and "Loading..." or ("No songs came back (API busy or blocked). Tap the chip again.  audius: " .. tostring(M.diag.au) .. " | jamendo: " .. tostring(M.diag.jm) .. " | deezer: " .. tostring(M.diag.dz) .. "  [" .. tostring(M.lastErr) .. "]"), TextColor3 = rgb(150, 155, 165), Font = Enum.Font.GothamMedium, TextSize = 10, TextWrapped = true, ZIndex = 282 })
+                mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, LayoutOrder = 9, Text = M.ind.loading and "Loading..." or ("No songs came back (API busy or blocked). Tap the chip again.  audius: " .. tostring(M.diag.au) .. " | jamendo: " .. tostring(M.diag.jm) .. " | deezer: " .. tostring(M.diag.dz) .. "  [" .. tostring(M.lastErr) .. "]"), TextColor3 = rgb(150, 155, 165), Font = Enum.Font.GothamMedium, TextSize = 10, TextWrapped = true, ZIndex = 282 })
             end
         end
     end
