@@ -11297,7 +11297,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V37 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V38 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -14960,6 +14960,29 @@ pcall(function()
 
     local function isOwner() return isVerifiedOwner(me, lp.UserId) end
     local function canUse() return isOwner() or M.allowed[me] == true end
+    -- is this packet sender the real owner? (works even when the owner is in ANOTHER server / was never seen before)
+    local function ownerSender(sender)
+        sender = tostring(sender or ""):lower()
+        if sender == "" then return false end
+        if isVerifiedOwner(sender) then return true end
+        local uid = tonumber(S.userIdCache[sender])
+        if not uid then
+            for _, p in ipairs(Svc.Players:GetPlayers()) do
+                if p.Name:lower() == sender then uid = p.UserId break end
+            end
+        end
+        if not uid then
+            local ok, id = pcall(function() return Svc.Players:GetUserIdFromNameAsync(sender) end)
+            if ok and tonumber(id) then uid = tonumber(id) end
+        end
+        if uid then
+            S.userIdCache[sender] = uid
+            return isVerifiedOwner(sender, uid)
+        end
+        return false
+    end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
+    S.ownerSender = ownerSender
 
     pcall(function() local old = SS:FindFirstChild("TXR_MusicPlayer"); if old then old:Destroy() end end)
     local snd = Instance.new("Sound")
@@ -14984,7 +15007,6 @@ pcall(function()
         end)
     end
     -- ---- network governor: never more than 4 music requests in flight, hung ones are abandoned, old script copies stop ----
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local genv = (getgenv and getgenv()) or _G
     local GEN = tostring(tick()) .. tostring(math.random(1000, 9999))
     pcall(function() genv.TXR_MUSIC_GEN = GEN end)
@@ -15010,6 +15032,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         return nil
     end
     -- race: direct + 2 public relays (relays only start if direct is slow/blocked); first valid answer wins
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local PROXIES = {
         function(u) return "https://api.allorigins.win/raw?url=" .. Svc.Http:UrlEncode(u) end,
         function(u) return "https://corsproxy.io/?" .. Svc.Http:UrlEncode(u) end,
@@ -15033,7 +15056,6 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         if r2 and okBody(r2.Body, r2.StatusCode or r2.Status) then return r2.Body end
         return nil
     end
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function jsonOk(b) return b:match("^%s*[%{%[]") ~= nil end
     local NETC = FOLDER .. "/net_cache_v1.json"
     local disk, diskDirty = {}, false
@@ -16729,7 +16751,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
             if acc or mn then
                 pcall(function()
                     local sender = (tostring(rawUserField or ""):match("^(.-)::") or tostring(rawUserField or "")):lower()
-                    if sender == me or not isVerifiedOwner(sender) then return end
+                    if sender == me or not ownerSender(sender) then return end
                     if acc then
                         local set = {}
                         for n in acc:gmatch("[^,]+") do set[n:lower()] = true end
@@ -17193,4 +17215,125 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         pcall(function() UI[nm].MouseButton1Click:Connect(soon) end)
     end
     pcall(function() UI.mainFrame:GetPropertyChangedSignal("Visible"):Connect(soon) end)
+end)
+-- =========================================================
+-- 🌐 TXR SOCIAL SYNC ENGINE: everybody sees everybody's profile banner / avatar / frame / glow / tag
+--   1) every player re-publishes his own profile look on join, when someone joins, and every 150s
+--   2) the owner re-publishes all frame / glow / tag grants as ONE silent sync packet (no pop-ups, picks untouched),
+--      so clients that were not present when a grant happened can still validate and show it
+-- =========================================================
+pcall(function()
+    local me = lp.Name:lower()
+    local function enc(x) return (tostring(x):gsub("[^%w_%-%.]", function(c) return string.format("%%%02X", c:byte()) end)) end
+    local function dec(x) return (tostring(x):gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)) end
+    local function live(exp) return (not exp) or exp == 0 or exp > os.time() end
+
+    local function post(msg)
+        task.spawn(function()
+            if not S.req then return end
+            pcall(function()
+                S.req({ Url = S.SERVER_URL .. "/send", Method = "POST", Headers = { ["Content-Type"] = "application/json", ["User-Agent"] = "Roblox/WinInet" },
+                    Body = Svc.Http:JSONEncode({ user = lp.Name .. "::" .. lp.DisplayName, msg = msg, jobId = game.JobId, hidden = true }) })
+            end)
+        end)
+    end
+
+    -- 1) re-publish my own look ------------------------------------------------------
+    local lastPub = 0
+    local function publishMine()
+        if tick() - lastPub < 25 then return end
+        lastPub = tick()
+        pcall(broadcastMyProfileStyle)   -- sends profile style (banner, avatar, bio, mood), tag pick, frame pick, glow pick
+    end
+    task.delay(14, publishMine)
+    Svc.Players.PlayerAdded:Connect(function() task.delay(4 + math.random() * 6, publishMine) end)
+    task.spawn(function()
+        while _G.TXR_IsPolling do
+            task.wait(150)
+            publishMine()
+        end
+    end)
+
+    -- 2) owner: publish all grants -----------------------------------------------------
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
+    local function collect()
+        local out = {}
+        local function add(t, list)
+            for low, map in pairs(list or {}) do
+                if type(map) == "table" then
+                    for key, rec in pairs(map) do
+                        if type(rec) == "table" and live(rec.exp) then
+                            out[#out + 1] = table.concat({ enc(low), t, enc(key), tostring(rec.exp or 0), enc(rec.partner or "") }, ",")
+                        end
+                    end
+                end
+            end
+        end
+        add("F", S.grantedFrames); add("G", S.grantedGlows); add("T", S.grantedTags)
+        return out
+    end
+    local lastGrant = 0
+    local function publishGrants()
+        if not isVerifiedOwner(me, lp.UserId) then return end
+        if tick() - lastGrant < 45 then return end
+        lastGrant = tick()
+        local entries = collect()
+        if #entries == 0 then return end
+        local chunk, len = {}, 0
+        local function flush()
+            if #chunk > 0 then post("__GRANTSYNC__:" .. table.concat(chunk, ";")); chunk, len = {}, 0; task.wait(0.6) end
+        end
+        for _, e in ipairs(entries) do
+            if len + #e > 1300 then flush() end
+            chunk[#chunk + 1] = e; len = len + #e + 1
+        end
+        flush()
+    end
+    task.delay(18, function() pcall(publishGrants) end)
+    Svc.Players.PlayerAdded:Connect(function() task.delay(10, function() pcall(publishGrants) end) end)
+    task.spawn(function()
+        while _G.TXR_IsPolling do
+            task.wait(240)
+            pcall(publishGrants)
+        end
+    end)
+
+    -- receive ---------------------------------------------------------------------------
+    local prevSync = checkAndTriggerDynamicIslandPacket
+    checkAndTriggerDynamicIslandPacket = function(msgStr, rawUserField, isReplay)
+        if type(msgStr) == "string" then
+            local gs = msgStr:match("^__GRANTSYNC__:(.*)$")
+            if gs then
+                pcall(function()
+                    local sender = (tostring(rawUserField or ""):match("^(.-)::") or tostring(rawUserField or "")):lower()
+                    if sender == me then return end
+                    if not (S.ownerSender and S.ownerSender(sender)) then return end
+                    local changed, who = false, {}
+                    S.grantedFrames = S.grantedFrames or {}; S.grantedGlows = S.grantedGlows or {}; S.grantedTags = S.grantedTags or {}
+                    for entry in gs:gmatch("[^;]+") do
+                        local low, t, key, exp, partner = entry:match("^([^,]*),(%a),([^,]*),(%d+),?(.*)$")
+                        if low and live(tonumber(exp)) then
+                            low, key, partner = dec(low), dec(key), dec(partner)
+                            local expN = tonumber(exp) or 0
+                            local store = (t == "F" and S.grantedFrames) or (t == "G" and S.grantedGlows) or (t == "T" and S.grantedTags) or nil
+                            if store then
+                                store[low] = store[low] or {}
+                                local cur = store[low][key]
+                                if not cur or cur.exp ~= expN then
+                                    store[low][key] = { exp = expN, t = os.time(), by = "OWNER", partner = (t == "F" and partner ~= "") and partner or nil }
+                                    changed = true; who[low] = true
+                                end
+                            end
+                        end
+                    end
+                    if changed then
+                        S.__txFrameKey = nil
+                        for u in pairs(who) do pcall(refreshUserAvatarsInFeed, u) end
+                    end
+                end)
+                return true
+            end
+        end
+        return prevSync(msgStr, rawUserField, isReplay)
+    end
 end)
