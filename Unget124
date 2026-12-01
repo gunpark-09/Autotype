@@ -11226,7 +11226,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V20 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V31 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -14769,7 +14769,7 @@ pcall(function()
         local ok = pcall(function()
             local cs = img.ContentImageSize
             if cs.X <= 0 or cs.Y <= 0 then error("wait") end
-            local boxW, boxH = 110, 108
+            local boxW, boxH = img:GetAttribute("TXRBoxW") or 110, img:GetAttribute("TXRBoxH") or 108
             local a = cs.X / cs.Y
             local w, h
             if a >= boxW / boxH then w = boxW; h = boxW / a else h = boxH; w = boxH * a end
@@ -14780,13 +14780,20 @@ pcall(function()
             if holder then holder.Size = UDim2.new(1, 0, 0, h + 4) end
             local card = img
             while card and card.Name ~= "CardSurface" do card = card.Parent end
-            if card and card.Parent then
-                local delta = math.min(boxH - h, 36)
-                if delta > 0 and not card:GetAttribute("TXRShrunk") then
-                    card:SetAttribute("TXRShrunk", true)
-                    card.Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, card.Size.Y.Offset - delta)
-                    card.Parent.Size = UDim2.new(card.Parent.Size.X.Scale, card.Parent.Size.X.Offset, 0, card.Parent.Size.Y.Offset - delta)
-                end
+            if card and card.Parent then   -- never let a sticker poke out of its chat card: grow the card if needed
+                task.delay(0.25, function()
+                    pcall(function()
+                        if not (img.Parent and card.Parent) then return end
+                        local k = math.max(0.1, img.AbsoluteSize.Y / math.max(1, img.Size.Y.Offset))
+                        local over = (img.AbsolutePosition.Y + img.AbsoluteSize.Y + 10 * k) - (card.AbsolutePosition.Y + card.AbsoluteSize.Y)
+                        if over > 0 then
+                            local grow = math.ceil(over / k)
+                            card.Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, card.Size.Y.Scale, card.Size.Y.Offset + grow)
+                            local w = card.Parent
+                            w.Size = UDim2.new(w.Size.X.Scale, w.Size.X.Offset, w.Size.Y.Scale, w.Size.Y.Offset + grow)
+                        end
+                    end)
+                end)
             end
         end)
         return ok
@@ -14794,8 +14801,12 @@ pcall(function()
     local function consider(inst)
         if not inst:IsA("ImageLabel") or inst:GetAttribute("TXRFitWatch") then return end
         local sz = inst.Size
-        if sz.X.Scale ~= 0 or sz.X.Offset ~= 110 or sz.Y.Offset ~= 108 then return end
+        if sz.X.Scale ~= 0 or sz.Y.Scale ~= 0 or sz.X.Offset < 60 or sz.X.Offset > 280 or sz.Y.Offset < 60 or sz.Y.Offset > 280 then return end
         if inst.ScaleType ~= Enum.ScaleType.Fit then return end
+        local anc, inCard = inst.Parent, false
+        while anc do if anc.Name == "CardSurface" then inCard = true; break end anc = anc.Parent end
+        if not inCard then return end
+        inst:SetAttribute("TXRBoxW", sz.X.Offset); inst:SetAttribute("TXRBoxH", sz.Y.Offset)
         inst:SetAttribute("TXRFitWatch", true)
         task.spawn(function()
             for _ = 1, 60 do
@@ -14830,6 +14841,8 @@ pcall(function()
     M.live, M.liveMode, M.follow = false, 0, true
     M.token, M.view = 0, "search"
     M.results = {}
+    M.safe = false   -- low-memory mode (auto-on for iOS): one download thread, no progressive hot-swap, no prefetch, size cap
+    pcall(function() M.safe = (Svc.UIS:GetPlatform() == Enum.Platform.IOS) end)
 
     local function isOwner() return isVerifiedOwner(me, lp.UserId) end
     local function canUse() return isOwner() or M.allowed[me] == true end
@@ -14856,19 +14869,104 @@ pcall(function()
             end)
         end)
     end
-    local function get(url)
-        for _ = 1, 2 do
-            local ok, res = pcall(function() return S.req({ Url = url, Method = "GET", Headers = { ["User-Agent"] = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36" } }) end)
-            if ok and res and (res.StatusCode == 200 or res.Status == 200) and res.Body and #res.Body > 0 then return res.Body end
-            task.wait(0.4)
+    -- ---- network governor: never more than 4 music requests in flight, hung ones are abandoned, old script copies stop ----
+    local genv = (getgenv and getgenv()) or _G
+    local GEN = tostring(tick()) .. tostring(math.random(1000, 9999))
+    pcall(function() genv.TXR_MUSIC_GEN = GEN end)
+    local function alive() local ok, g = pcall(function() return genv.TXR_MUSIC_GEN end); return (not ok) or g == GEN end
+    M.alive = alive
+    local PROXY = tostring(S.MUSIC_PROXY or "")   -- optional: set S.MUSIC_PROXY = "https://your-server/proxy?url=" to route music APIs through your own server
+    local function PX(u) if PROXY ~= "" then return PROXY .. Svc.Http:UrlEncode(u) end return u end
+    local function req(opts, timeout)   -- plain direct call (the method that worked), no thread juggling
+        local ok, r = pcall(S.req, opts)
+        if ok and r then return r end
+        if not ok then M.lastErr = "req error" end
+        return nil
+    end
+    local cache = {}
+    function M.dropCaches() for k in pairs(cache) do cache[k] = nil end end
+    local function get(url, timeout)
+        for attempt = 1, 2 do
+            local res = req({ Url = PX(url), Method = "GET", Headers = { ["User-Agent"] = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36" } }, timeout)
+            if res and (res.StatusCode == 200 or res.Status == 200) and res.Body and #res.Body > 0 then return res.Body end
+            if not alive() then return nil end
+            task.wait(0.5)
         end
         return nil
     end
+    -- race: direct + 2 public relays (relays only start if direct is slow/blocked); first valid answer wins
+    local PROXIES = {
+        function(u) return "https://api.allorigins.win/raw?url=" .. Svc.Http:UrlEncode(u) end,
+        function(u) return "https://corsproxy.io/?" .. Svc.Http:UrlEncode(u) end,
+    }
+    local function raceGet(url, timeout, valid)
+        local function okBody(body, code)
+            return body and #body > 0 and (code == nil or code == 200) and (not valid or valid(body))
+        end
+        local res = req({ Url = PX(url), Method = "GET", Headers = { ["User-Agent"] = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36" } }, timeout)
+        if res then
+            local code = res.StatusCode or res.Status
+            if okBody(res.Body, code) then return res.Body end
+            M.lastErr = "HTTP " .. tostring(code)
+        else
+            M.lastErr = "no reply"
+        end
+        if not alive() then return nil end
+        local ok, body = pcall(function() return game:HttpGet(PX(url), true) end)
+        if ok and type(body) == "string" and okBody(body, nil) then return body end
+        local r2 = req({ Url = PROXIES[1](url), Method = "GET" }, timeout)
+        if r2 and okBody(r2.Body, r2.StatusCode or r2.Status) then return r2.Body end
+        return nil
+    end
+    local function jsonOk(b) return b:match("^%s*[%{%[]") ~= nil end
+    local NETC = FOLDER .. "/net_cache_v1.json"
+    local disk, diskDirty = {}, false
+    pcall(function()
+        if S.isF(NETC) then local d = Svc.Http:JSONDecode(S.readF(NETC)); if type(d) == "table" then disk = d end end
+    end)
+    local function diskSave()
+        if not diskDirty then return end
+        diskDirty = false
+        pcall(function()
+            local keys = {}
+            for k in pairs(disk) do table.insert(keys, k) end
+            if #keys > 90 then
+                table.sort(keys, function(x, y) return (disk[x].t or 0) > (disk[y].t or 0) end)
+                for i = 91, #keys do disk[keys[i]] = nil end
+            end
+            S.writeF(NETC, Svc.Http:JSONEncode(disk))
+        end)
+    end
     local function jget(url)
-        local b = get(url)
-        if not b then return nil end
-        local ok, d = pcall(function() return Svc.Http:JSONDecode(b) end)
-        return ok and d or nil
+        local c = cache[url]
+        if c and tick() - c.t < 900 then return c.d end
+        local dc = disk[url]
+        if dc and dc.b and os.time() - (dc.t or 0) < 43200 then   -- fresh on disk: instant, no network
+            local ok, d = pcall(function() return Svc.Http:JSONDecode(dc.b) end)
+            if ok and type(d) == "table" then cache[url] = { t = tick(), d = d }; return d end
+        end
+        for attempt = 1, 2 do
+            local b = raceGet(url, 9, jsonOk)
+            if b then
+                local ok, d = pcall(function() return Svc.Http:JSONDecode(b) end)
+                if ok and type(d) == "table" then
+                    if d.error and attempt < 2 then
+                        task.wait(1.3)   -- Deezer quota window
+                    else
+                        if not d.error then
+                            cache[url] = { t = tick(), d = d }
+                            if #b < 150000 then disk[url] = { t = os.time(), b = b }; diskDirty = true; task.delay(4, diskSave) end
+                        end
+                        return d
+                    end
+                end
+            end
+        end
+        if dc and dc.b then   -- network failed: an old answer is better than nothing
+            local ok, d = pcall(function() return Svc.Http:JSONDecode(dc.b) end)
+            if ok and type(d) == "table" then return d end
+        end
+        return nil
     end
     local UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36"
     local function hdr(res, name)
@@ -14879,19 +14977,19 @@ pcall(function()
     end
     local CH = 786432
     local function rangeGet(url, a, b)
-        local ok, r = pcall(function() return S.req({ Url = url, Method = "GET", Headers = { ["User-Agent"] = UA, ["Range"] = "bytes=" .. a .. "-" .. b } }) end)
-        if ok and r then return r end
-        return nil
+        local r = req({ Url = PX(url), Method = "GET", Headers = { ["User-Agent"] = UA, ["Range"] = "bytes=" .. a .. "-" .. b } }, 25)
+        return r
     end
     -- parallel ranged download (falls back to a normal GET when the host ignores Range)
-    local function fastGet(url, onProg, onHead)
+    local function fastGet(url, onProg, onHead, stop)
         local r = rangeGet(url, 0, CH * (onHead and 2 or 1) - 1)
-        if not r then return get(url) end
+        if not r then return get(url, 60) end
         local st = r.StatusCode or r.Status
         if st == 206 and r.Body then
             local cr = hdr(r, "content-range")
             local total = cr and tonumber(tostring(cr):match("/(%d+)"))
-            if not total then return get(url) end
+            if not total then return get(url, 60) end
+            if M.safe and total > 14000000 then return nil end
             if total <= #r.Body then return r.Body end
             local n = math.ceil(total / CH)
             local parts, done, fail = {}, 0, false
@@ -14900,9 +14998,9 @@ pcall(function()
             local nextI = hc + 1
             done = hc
             if onHead and total > 2200000 then pcall(onHead, r.Body, total) end
-            for _ = 1, math.min(6, n - hc) do
+            for _ = 1, math.min(M.safe and 1 or 4, n - hc) do
                 task.spawn(function()
-                    while not fail do
+                    while not fail and alive() and not (stop and stop()) do
                         local i = nextI
                         if i > n then break end
                         nextI = i + 1
@@ -14918,13 +15016,14 @@ pcall(function()
                 end)
             end
             local t0 = tick()
-            while done < n and not fail and tick() - t0 < 90 do task.wait(0.05) end
-            if fail or done < n then return get(url) end
+            while done < n and not fail and tick() - t0 < 90 and not (stop and stop()) do task.wait(0.05) end
+            if stop and stop() then return nil end
+            if fail or done < n then return get(url, 60) end
             return table.concat(parts)
         elseif st == 200 and r.Body and #r.Body > 0 then
             return r.Body
         end
-        return get(url)
+        return get(url, 60)
     end
     M.diag = {}
     local function enc(s) return Svc.Http:UrlEncode(s) end
@@ -14978,17 +15077,8 @@ pcall(function()
     end
     local function searchAll(q, cb)
         local res, done = { {}, {}, {} }, 0
-        local fns = { sAudius, sJamendo, sDeezer }
-        for i, fn in ipairs(fns) do
-            task.spawn(function()
-                local ok, r = pcall(fn, q)
-                res[i] = ok and r or {}
-                done = done + 1
-            end)
-        end
-        task.spawn(function()
-            local t0 = tick()
-            while done < 3 and tick() - t0 < 12 do task.wait(0.05) end
+        local fns = { sDeezer, sAudius, sJamendo }
+        local function merge()
             local merged, seen = {}, {}
             for n = 1, 15 do
                 for i = 1, 3 do
@@ -14999,39 +15089,101 @@ pcall(function()
                     end
                 end
             end
-            if #merged == 0 and not (q == "__retry__") then
-                task.wait(1.2)
+            return merged
+        end
+        for i, fn in ipairs(fns) do
+            task.spawn(function()
+                local ok, r = pcall(fn, q)
+                res[i] = ok and r or {}
+                done = done + 1
+                if #res[i] > 0 and done < 3 then cb(merge(), false) end   -- show what we already have right away
+            end)
+        end
+        task.spawn(function()
+            local t0 = tick()
+            while done < 3 and tick() - t0 < 14 do task.wait(0.05) end
+            local merged = merge()
+            if #merged == 0 then
+                task.wait(1.0)
                 local again = {}
-                for i, fn in ipairs(fns) do local ok, r = pcall(fn, q); if ok and r then for _, t in ipairs(r) do table.insert(again, t) end end end
+                for _, fn in ipairs(fns) do local ok, r = pcall(fn, q); if ok and r then for _, t in ipairs(r) do table.insert(again, t) end end end
                 merged = again
             end
-            cb(merged)
+            cb(merged, true)
         end)
     end
 
     -- ---------------- player core ----------------
     local function fileFor(tr) return FOLDER .. "/" .. tr.src .. "_" .. (tostring(tr.id):gsub("[^%w]", "")) .. ".mp3" end
-    local function ensureFile(tr, onProg, onHead)
+    local function ensureFile(tr, onProg, onHead, stop)
         if tr.url and tostring(tr.url):match("^rbxassetid://") then return tr.url end
         local path = fileFor(tr)
         if S.isF(path) then return path end
         if tr.src == "url" then path = FOLDER .. "/u_" .. tostring(#tr.url) .. "_" .. tostring(tr.id) .. (tr.url:lower():find("%.ogg") and ".ogg" or ".mp3") end
-        local body = fastGet(tr.url, onProg, onHead)
+        local body = fastGet(tr.url, onProg, onHead, stop)
         if body and #body > 4000 then
             pcall(function() S.writeF(path, body) end)
             if S.isF(path) then return path end
         end
         return nil
     end
+    local DLIDX = FOLDER .. "/dl_index_v1.json"
+    local dlIndex, dlDirty = {}, false
+    pcall(function()
+        if S.isF(DLIDX) then local d = Svc.Http:JSONDecode(S.readF(DLIDX)); if type(d) == "table" then dlIndex = d end end
+    end)
+    local function dlSave()
+        if not dlDirty then return end
+        dlDirty = false
+        pcall(function() S.writeF(DLIDX, Svc.Http:JSONEncode(dlIndex)) end)
+    end
+    local function dlHas(stub)   -- already downloaded? returns the resolved track
+        local e = dlIndex[stub.id]
+        if e and S.isF(fileFor(e)) then return e end
+        return nil
+    end
+    -- ===== SONG PACK: your downloaded files hosted online (set S.MUSIC_PACK = "https://raw.githubusercontent.com/YOU/REPO/main/") =====
+    -- every script user then gets the songs from YOUR host (fast, one file per song, no Deezer/Audius needed)
+    local packIdx
+    local function packBase()
+        local PACK_DEFAULT = ""   -- <== paste your hosted pack link here (ends with /), or set getgenv().TXR_MUSIC_PACK before running
+        local b = tostring(S.MUSIC_PACK or genv.TXR_MUSIC_PACK or PACK_DEFAULT)
+        if b == "" then return nil end
+        if b:sub(-1) ~= "/" then b = b .. "/" end
+        return b
+    end
+    local function packLoad()
+        if packIdx ~= nil then return packIdx end
+        local base = packBase()
+        if not base then packIdx = false; return false end
+        local body = raceGet(base .. "dl_index_v1.json", 15, jsonOk)
+        local ok, d = false, nil
+        if body then ok, d = pcall(function() return Svc.Http:JSONDecode(body) end) end
+        if ok and type(d) == "table" then packIdx = d else packIdx = nil; return false end
+        return packIdx
+    end
+    local function packEntry(stubId)   -- returns a track whose url points at your hosted file
+        local idx = packLoad()
+        local e = idx and idx[stubId]
+        local base = packBase()
+        if not (e and base) then return nil end
+        local c = {}
+        for k, v in pairs(e) do c[k] = v end
+        c.url = base .. fileFor(e):match("([^/]+)$")
+        return c
+    end
     local ui = {}
+    if not (S.getCustomAsset and S.writeF and S.isF) then
+        task.defer(function() pcall(function() warn("[TXR Music] This executor has no writefile/getcustomasset - only Roblox audio IDs will play.") end) end)
+    end
     local function fmt(s) s = math.max(0, math.floor(s or 0)); return string.format("%d:%02d", s // 60, s % 60) end
-    local function setStatus(t) if ui.status then ui.status.Text = t end end
+    local function setStatus(t) if ui.status then ui.status.Text = t end; if M.remote and M.pillRefresh then M.pillRefresh(t) end end
     local refreshNow, refreshRows
 
     local function livePacket(state, pos)
         if not (M.live and isOwner()) then return end
         local tr = M.cur
-        if (state == "play" or state == "pre") and tr then
+        if (state == "play" or state == "pre" or state == "sync") and tr then
             post("__MNOW__:" .. state .. "|" .. os.time() .. "|" .. string.format("%.1f", pos or 0) .. "|" .. tr.src .. "|" .. clean(tr.id) .. "|" .. (tr.dur or 0) .. "|" .. clean(tr.url) .. "|" .. clean(tr.cover or "") .. "|" .. clean(tr.title) .. "|" .. clean(tr.artist) .. "|" .. (M.liveMode == 2 and "A" or "S") .. "|" .. game.JobId)
         else
             post("__MNOW__:" .. state .. "|" .. os.time() .. "|" .. string.format("%.1f", pos or 0))
@@ -15048,7 +15200,9 @@ pcall(function()
     function M.play(tr, startPos, fromRemote)
         M.token = M.token + 1
         local my = M.token
+        M.remote = fromRemote and true or false
         M.cur = tr
+        M.userPause = false
         M.partial, M.waitingFull = false, false
         pcall(function() snd:Stop(); snd.SoundId = "" end)
         M.buffering = true
@@ -15057,6 +15211,35 @@ pcall(function()
         if refreshNow then refreshNow() end
         if refreshRows then refreshRows() end
         task.spawn(function()
+            if tr.src == "stub" then   -- built-in list entry: find the real stream now (one quick search)
+                setStatus("Finding song...")
+                local found, fin = dlHas(tr), false
+                if not found then
+                    setStatus("Checking song pack...")
+                    found = packEntry(tr.id)
+                end
+                if found then fin = true end
+                local qq = tr.q or (tr.title .. " " .. tr.artist)
+                local function pick(list)
+                    if found then return end
+                    local lt = tr.title:lower():sub(1, 6)
+                    for _, c in ipairs(list or {}) do if c.url and c.url ~= "" and c.title:lower():find(lt, 1, true) then found = c; return end end
+                    if list and list[1] and list[1].url and list[1].url ~= "" then found = list[1] end
+                end
+                if not found then searchAll(qq, function(list, final) pick(list); if final then fin = true end end) end
+                local t0 = tick()
+                while not found and not fin and tick() - t0 < 14 and my == M.token do task.wait(0.05) end
+                if my ~= M.token then return end
+                if not found then
+                    setStatus("Not found (" .. tostring(M.lastErr or "net") .. ") - skipping")
+                    task.wait(1.0)
+                    if my == M.token and not fromRemote then M.next(true) end
+                    return
+                end
+                for k, v in pairs(found) do tr[k] = v end
+                tr.stubTitle = tr.title
+                if refreshNow then refreshNow() end
+            end
             local function begin(asset, isRbx)
                 pcall(function() snd:Stop() end)
                 snd.SoundId = asset
@@ -15075,7 +15258,7 @@ pcall(function()
                 task.spawn(function()   -- prefetch the next songs so they start instantly
                     for k = 1, 2 do
                         local nx = M.queue[M.idx + k]
-                        if nx and nx.url and my == M.token then pcall(ensureFile, nx) end
+                        if nx and nx.url and my == M.token and not M.safe then pcall(ensureFile, nx, nil, nil, function() return my ~= M.token end) end
                     end
                 end)
             end
@@ -15083,7 +15266,7 @@ pcall(function()
             local path = ensureFile(tr,
                 function(p) if my == M.token and not partialOk then setStatus("Loading " .. p .. "%") end end,
                 function(head, total)
-                    if my ~= M.token then return end
+                    if my ~= M.token or M.safe then return end
                     partialStarting = true
                     task.spawn(function()
                         local pp = (fileFor(tr):gsub("%.mp3$", ".part.mp3"))
@@ -15099,7 +15282,7 @@ pcall(function()
                         end
                         partialStarting = false
                     end)
-                end)
+                end, function() return my ~= M.token end)
             if my ~= M.token then return end
             while partialStarting and my == M.token do task.wait(0.03) end
             if my ~= M.token then return end
@@ -15172,8 +15355,10 @@ pcall(function()
     function M.toggle()
         if not M.cur then return end
         if snd.IsPlaying then
+            M.userPause = true
             snd:Pause(); livePacket("pause", snd.TimePosition)
         else
+            M.userPause = false
             snd:Resume(); livePacket("resume", snd.TimePosition)
         end
         if refreshNow then refreshNow() end
@@ -15183,6 +15368,114 @@ pcall(function()
         if M.partial then M.waitingFull = true; setStatus("Loading the rest...") return end
         M.next(true)
     end)
+
+    -- ===== WATCHDOG ENGINE: fixes "music stops after a few minutes", frozen audio, dead network, file clutter =====
+    M.wd = { lastPos = -1, still = 0, fixes = 0, lastFix = 0 }
+    local function recoverSound(why)
+        local cur = M.cur
+        if not cur or M.buffering then return end
+        if tick() - M.wd.lastFix < 8 then return end
+        M.wd.lastFix = tick()
+        M.wd.fixes = M.wd.fixes + 1
+        local pos = 0
+        pcall(function() pos = snd.TimePosition end)
+        setStatus("Auto-fixing (" .. why .. ")...")
+        local id = snd.SoundId
+        local my = M.token
+        task.spawn(function()
+            local okAgain = false
+            if id and id ~= "" then
+                pcall(function() snd:Stop(); snd.SoundId = ""; task.wait(0.15); snd.SoundId = id end)
+                local t0 = tick()
+                while not snd.IsLoaded and tick() - t0 < 6 and my == M.token do task.wait(0.05) end
+                if my ~= M.token then return end
+                if snd.IsLoaded then
+                    pcall(function() snd.TimePosition = math.min(pos, math.max(0, snd.TimeLength - 0.5)); snd.Volume = M.vol; snd:Play() end)
+                    task.wait(1.2)
+                    okAgain = snd.IsPlaying
+                end
+            end
+            if not okAgain and my == M.token then   -- rebuild from scratch: re-fetch the file and resume at the same second
+                M.play(cur, pos, M.remote)
+            elseif okAgain then
+                setStatus(cur.full and "Playing  •  full track" or "Playing  •  30s preview")
+            end
+        end)
+    end
+    task.spawn(function()
+        while alive() do
+            task.wait(2.5)
+            local cur = M.cur
+            if cur and not M.buffering and not M.userPause and snd.IsLoaded and (not M.partial) then
+                local pos = snd.TimePosition
+                local len = snd.TimeLength
+                if snd.IsPlaying then
+                    if math.abs(pos - M.wd.lastPos) < 0.05 then M.wd.still = M.wd.still + 1 else M.wd.still = 0 end
+                    M.wd.lastPos = pos
+                    if M.wd.still >= 3 then M.wd.still = 0; recoverSound("frozen") end
+                else
+                    M.wd.still = 0
+                    if len > 0 and pos < len - 1.5 and (M.remote or M.queue[M.idx] == cur or true) and snd.Volume > 0 then
+                        M.wd.dead = (M.wd.dead or 0) + 1
+                        if M.wd.dead >= 2 then M.wd.dead = 0; recoverSound("stopped") end
+                    end
+                end
+            else
+                M.wd.still, M.wd.dead = 0, 0
+            end
+        end
+    end)
+    -- keep the folder small & remove half-files (Delta/Roblox slow down when hundreds of custom assets pile up)
+    local function trimFiles()
+        local lf = listfiles
+        local df = delfile
+        if not (lf and df) then return end
+        pcall(function()
+            local keep = {}
+            for _, e in pairs(dlIndex) do keep[fileFor(e)] = true end
+            for _, t in ipairs(M.queue or {}) do if t.src and t.id then keep[fileFor(t)] = true end end
+            if M.cur and M.cur.src and M.cur.id then keep[fileFor(M.cur)] = true end
+            local files, n = lf(FOLDER), 0
+            for _, f in ipairs(files) do
+                local name = tostring(f):gsub("\\", "/")
+                if name:find("%.mp3$") or name:find("%.ogg$") then
+                    local rel = FOLDER .. "/" .. name:match("([^/]+)$")
+                    if name:find("%.part%.mp3$") then
+                        if not (M.partial and M.cur and fileFor(M.cur):gsub("%.mp3$", ".part.mp3") == rel) then pcall(df, f) end
+                    elseif not keep[rel] then
+                        n = n + 1
+                        if n > 25 then pcall(df, f) end
+                    end
+                end
+            end
+        end)
+    end
+    M.trimFiles = trimFiles
+    task.spawn(function()
+        task.wait(20)
+        while alive() do
+            if not M.buffering and not (M.dl and M.dl.running) then trimFiles() end
+            task.wait(90)
+        end
+    end)
+
+    -- ===== LIVE HEARTBEAT: players who join while a song is already playing get it within seconds (no need to restart) =====
+    M.syncAt = 0
+    task.spawn(function()
+        local lastSend = 0
+        while alive() do
+            task.wait(1)
+            if M.live and isOwner() and M.cur and not M.remote and not M.buffering and snd.IsPlaying then
+                local now = tick()
+                if now - lastSend >= 12 or (M.syncAt > 0 and now >= M.syncAt) then
+                    lastSend = now
+                    M.syncAt = 0
+                    pcall(livePacket, "sync", snd.TimePosition)
+                end
+            end
+        end
+    end)
+    Svc.Players.PlayerAdded:Connect(function() M.syncAt = tick() + 7 end)
 
     -- ---------------- UI ----------------
     local panel = mk("Frame", UI.mainFrame, { Name = "TXRMusicPanel", Size = UDim2.new(1, -16, 1, -54), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 48),
@@ -15405,9 +15698,15 @@ pcall(function()
             if not LIB.ids[e.id] then LIB.ids[e.id] = true; table.insert(LIB.list, e) end
         end
     end
+
+    local function E(id, n, a, d) return { id = id, n = n, a = a, d = d } end
+    local SEED1 = { E("168208965", "Whatcha Say", "Jason Derulo"), E("138855854", "Get Hyper", "Droideka"), E("146237847", "Trumpets", "Jason Derulo"), E("1626996526", "Windows XP", "DJ Titon"), E("1665926924", "God's Plan", "Drake"), E("136209425", "Stronger", "Kanye West"), E("1843436418", "Running", "Tom Hillock"), E("1846368080", "Stadium Rave", "Spongebob Squarepants"), E("142376088", "Raining Tacos", "Parry Gripp"), E("139235100", "Black And Yellow", "Wiz Khalifa"), E("291895335", "Moves Like Jagger", "Maroon 5"), E("170103636", "Jenny", "Studio Killers"), E("1837021402", "Deja Vu", "Dylan R Berry"), E("1844397736", "Wooden Bear", "Gil Flat"), E("628874064", "May We All", "Florida Georgia Line"), E("131603357", "Intergalactic", "Beastie Boys"), E("1837015626", "Tokyo Drift", "Fumitake Igarashi"), E("138134680", "Let's Get It Started", "The Black Eyed Peas"), E("139222895", "Ooh Kill Em", "Meek Mill"), E("1000123073", "Money, Money, Money", "Meryl Streep"), E("1837485466", "I'm Tickled Pink", "Jack Shaindlin"), E("1841343148", "A Christmas Fantasy", "Ron Goodwin"), E("150269919", "I Shot The Sheriff", "The Wailers"), E("433473612", "Flash Bang", "Fukkit"), E("477304028", "Mainstreet", "Bob Seger") }
+    local SEED2 = { E("1837014514", "Everything", "Christopher Michael Walters", "3:40"), E("1842155223", "Kinderszenen: Traumerei", "Vaclav Neumann", "3:05"), E("1845938478", "Mongolian Throat Singing No. 12", "Erdem Baatar", "0:21"), E("148848475", "Sorry Sorry", "Super Junior", "0:03"), E("1841636346", "Angel", "Jon Secada", "2:50"), E("1840414827", "You Must Be An Angel", "Richard Myhill", "0:35"), E("1840821490", "Big Not Blues", "Bert Weedon", "1:03"), E("147370160", "The Generation", "Bingo Players", "0:05"), E("1835337424", "Insane Patients", "Aardvark", "0:23"), E("1835383046", "Hurt", "Nine Inch Nails", "2:21"), E("1836797744", "Golden Swagger", "BUNDESWEHR EXCLUSIVE", "0:09"), E("1841592252", "Ghostly Night", "Magnum Opus", "2:19"), E("1843379539", "Darkside", "Francois Rousselot", "1:03"), E("1846820957", "We Wish You A Merry Christmas", "Otto Sieben", "0:32"), E("1845939536", "Low Throat Singing No. 1", "Erdem Baatar", "1:12"), E("1835719190", "All I Want", "Alexandra Porat", "2:44"), E("1837006787", "You Ain't Hot Enough", "Akeem Dixon", "2:44"), E("1836795190", "Young Forever", "Louise Dowd", "3:29"), E("1837251940", "Te Quiero", "Sr Ortegon", "0:60"), E("1842658587", "Megamix", "DJ Antoine", "0:33"), E("1843403987", "Happy Song", "Nicolas Boscovic", "0:59"), E("1844280917", "Goodbye Brother", "Ramin Djawadi", "2:26"), E("1845491707", "Hold Me Forever", "Andrea Litkei", "0:30"), E("1838880936", "She Wolf (Falling to Pieces)", "David Guetta feat. Sia", "1:46"), E("1840511219", "Funky Fanfare", "Keith Mansfield", "2:30") }
+    if not LIB.pages[1] then LIB.pages[1] = SEED1; mergeEntries(SEED1) end
+    if not LIB.pages[2] then LIB.pages[2] = SEED2; mergeEntries(SEED2) end
     local function getPage(n)
         if LIB.pages[n] then return LIB.pages[n] end
-        local html = get("https://robloxden.com/music-codes" .. (n > 1 and ("/" .. n) or ""))
+        local html = raceGet("https://robloxden.com/music-codes" .. (n > 1 and ("/" .. n) or ""), 12, function(b) return b:find("roblox%.com/library/") ~= nil end)
         if not html then return nil end
         local es = parseEntries(html)
         if #es > 0 then LIB.pages[n] = es; mergeEntries(es) end
@@ -15418,22 +15717,23 @@ pcall(function()
         LIB.crawling = true
         task.spawn(function()
             local nextP, finished = 1, 0
-            for _ = 1, 3 do
+            for _ = 1, 2 do
                 task.spawn(function()
-                    while true do
+                    while alive() do
+                        while M.buffering and alive() do task.wait(0.4) end
                         local n = nextP
                         if n > LIB.maxPage then break end
                         nextP = n + 1
                         pcall(getPage, n)
                         LIB.done = math.max(LIB.done, n)
                         if n % 25 == 0 then saveLib() end
-                        task.wait(0.3)
+                        task.wait(0.7)
                     end
                     finished = finished + 1
                 end)
             end
             local t0 = tick()
-            while finished < 3 and tick() - t0 < 600 do task.wait(0.5) end
+            while finished < 2 and tick() - t0 < 900 and alive() do task.wait(0.5) end
             saveLib()
             LIB.crawling = false
         end)
@@ -15595,15 +15895,17 @@ pcall(function()
     -- 🇮🇳 INDIAN + 🌍 TOP browse (artist chips -> famous songs with names, instant start)
     -- =====================================================================
     local function prefetch(tracks)
+        if M.safe then return end
         task.spawn(function()
             local idx = 0
-            for _ = 1, 3 do
+            for _ = 1, 2 do
                 task.spawn(function()
-                    while true do
+                    while alive() do
                         idx = idx + 1
                         local t = tracks[idx]
                         if not t then break end
-                        if t.src == "dz" or (idx <= 2 and t.full and not M.buffering) then pcall(ensureFile, t) end
+                        while M.buffering and alive() do task.wait(0.3) end
+                        if t.src == "dz" and idx <= 14 then pcall(ensureFile, t) end
                     end
                 end)
             end
@@ -15612,11 +15914,87 @@ pcall(function()
     local INDIAN = { "Arijit Singh", "Badshah", "Yo Yo Honey Singh", "Diljit Dosanjh", "AP Dhillon", "Sidhu Moose Wala", "Neha Kakkar", "Atif Aslam", "Shreya Ghoshal", "Divine", "Emiway Bantai", "KR$NA", "Raftaar", "Jubin Nautiyal", "Darshan Raval", "B Praak", "Guru Randhawa", "Sonu Nigam", "Kishore Kumar", "Lata Mangeshkar", "Mohammed Rafi", "A.R. Rahman", "Pritam", "Anirudh Ravichander", "Vishal Mishra", "Karan Aujla", "Prateek Kuhad", "Seedhe Maut", "MC Stan", "Tanishk Bagchi" }
     local INDIAN_Q = { { "Bollywood Hits", "bollywood hits" }, { "Punjabi", "punjabi songs" }, { "Hindi Rap", "hindi rap" }, { "Lofi Hindi", "hindi lofi" }, { "90s Bollywood", "90s bollywood" }, { "Romantic Hindi", "hindi romantic songs" } }
     local INTL = { "The Weeknd", "Drake", "Eminem", "Ed Sheeran", "Taylor Swift", "Post Malone", "Dua Lipa", "Justin Bieber", "Billie Eilish", "Travis Scott", "Kendrick Lamar", "Coldplay", "Imagine Dragons", "Bruno Mars", "Ariana Grande", "Linkin Park", "Juice WRLD", "XXXTentacion", "Alan Walker", "Marshmello", "Rihanna", "Kanye West", "Lil Nas X", "Sia" }
+    -- ===== built-in catalog: lists show instantly (no network); the song is resolved only when you tap it =====
+    local CAT_RAW = {
+        ["Arijit Singh"] = "Tum Hi Ho;Channa Mereya;Kesariya;Apna Bana Le;Raabta;Phir Bhi Tumko Chahunga;Ae Dil Hai Mushkil;Agar Tum Saath Ho;Muskurane Ki Wajah;Hamari Adhuri Kahani;Soch Na Sake;Gerua;Tera Yaar Hoon Main;Humdard;Kalank Title Track",
+        ["Badshah"] = "DJ Waley Babu;Genda Phool;Paagal;Mercy;Kar Gayi Chull;Saturday Saturday;Abhi Toh Party Shuru Hui Hai;Tareefan;Baawla;Jugnu;Garmi;Pani Pani;Players;Wakhra Swag;Cheez Badi",
+        ["Yo Yo Honey Singh"] = "Brown Rang;Blue Eyes;Desi Kalakaar;Love Dose;High Heels;Dope Shope;Angreji Beat;Lungi Dance;Char Bottle Vodka;Millionaire;Gabru;Sunny Sunny;Party All Night;Makhna;Manali Trance",
+        ["Diljit Dosanjh"] = "Lover;G.O.A.T.;Do You Know;Born To Shine;Clash;Proper Patola;Laembadgini;Case;Peg;Patiala Peg;Jatt Da Muqabala;Illegal Weapon;Hass Hass;Naina;Lehanga",
+        ["AP Dhillon"] = "Brown Munde;Excuse;With You;Insane;Summer High;Majhail;Desires;Spaceship;Dil Nu;Hills;True Stories;Thodi Si Daaru;Saada Pyaar;Tere Te;Dream Girl",
+        ["Sidhu Moose Wala"] = "The Last Ride;295;So High;Dollar;Legend;Old Skool;Same Beef;Just Listen;Bambiha Bole;Jatt Da Muqabala;Levels;47;Burberry;Moosetape;Sattu",
+        ["Neha Kakkar"] = "Dilbar;Kala Chashma;Aankh Marey;Garmi;Kakkar Sisters;O Saki Saki;Mile Ho Tum;Sunny Sunny;London Thumakda;Cheez Badi;Dheeme Dheeme;Coca Cola;Gale Lagna;Nikle Currant;Oh Humsafar",
+        ["Atif Aslam"] = "Tera Hone Laga Hoon;Pehli Nazar Mein;Tajdar E Haram;Dil Diyan Gallan;Jeene Laga Hoon;Woh Lamhe;Tu Jaane Na;Be Intehaan;Tere Sang Yaara;Kuch Is Tarah;Doorie;Main Rang Sharbaton Ka;Aadat;Pehli Dafa;Dekhte Dekhte",
+        ["Shreya Ghoshal"] = "Deewani Mastani;Teri Meri;Sun Raha Hai Na Tu;Chikni Chameli;Manwa Laage;Nagada Sang Dhol;Ghoomar;Bahara;Agar Tum Mil Jao;Pinga;Piyu Bole;Ye Ishq Hai;Barso Re;Jab Se Tere Naina;Saans",
+        ["Divine"] = "Mere Gully Mein;Yeh Mera Bombay;Kohinoor;Satya;Jungli Sher;Mirchi;Farak;Punya Paap;Chorni;Rahu;Baazigar;Sher;Rok Sako To Rok Lo;Gunehgar;Jaadugar",
+        ["Emiway Bantai"] = "Machayenge;Samajh Mein Aaya Kya;Khatam Hone Wala;Aaja Meri Gaadi Mein Baith Ja;Firse Machayenge;Bantai Ka Beat;Sunta Hai Na;Mere Dil Mein;Gaana Chala;Jawab;Fuck Everyone;Kar Har Maidaan Fateh;Hawa Mein Rehne Ka;Funny Mashup;Bhaag Bhaag",
+        ["KR$NA"] = "Machayenge 3;Elevated;Joota Phek Ke;I Guess;Kaun Hai Tu;Sab Kuch;Tu Hai Kon;Seedhi Baat;Hunger;Gaali Gaali;No Cap;Vyanjan;Ghayal;Nipah;Naam Ka Dar",
+        ["Raftaar"] = "Mantoiyat;Dhaakad;Swag Mera Desi;Sheikh Chilli;Baby Marvake Maanegi;Gunday;Aaja Ni Aaja;Naach Meri Rani;Dhakkad;Bom Digi Digi;Lamborghini;Bandook;Bhai Ka Birthday;Jab Tak;Rap Ke Rajkumar",
+        ["Jubin Nautiyal"] = "Lut Gaye;Raataan Lambiyan;Tum Hi Aana;Humnava Mere;Baarish Ban Jaana;Tujhe Kitna Chahne Lage;Dil Galti Kar Baitha Hai;Ek Mulaqat;Tera Zikr;Kabhi Tumhein;Mere Rashke Qamar;Wafa Na Raas Aayee;Duniyaa;Aaj Bhi;Bheegi Bheegi",
+        ["Darshan Raval"] = "Chogada;Kabhi Jo Badal Barse;Mere Samne Wali Khidki Mein;Kamaal Karte Ho;Asal Mein;Bhula Dunga;Tera Ho Gaya;Tera Zikr;Ek Tarfa;Mere Dil Ko;Tere Liye;Tu Meri Nahi;Ve Maahi;Ghungroo;Ae Dil Hai Mushkil",
+        ["B Praak"] = "Filhall;Mann Bharryaa;Teri Mitti;Baarish Ki Jaaye;Kya Baat Ay;Pachtaoge;Qismat;Zindagi Kya Hai;Ve Maahi;Khyaal Rakhya Kar;Mast Magan;Tum Bin;Masakali 2.0;Ranjha;Hum Dono",
+        ["Guru Randhawa"] = "Lahore;High Rated Gabru;Suit Suit;Patola;Slowly Slowly;Made In India;Ban Ja Rani;Igi;Naach Meri Rani;Dance Meri Rani;Surma Surma;Downtown;Fashion;Tenu Suit Karda;Morni",
+        ["Sonu Nigam"] = "Abhi Mujh Mein Kahin;Kal Ho Naa Ho;Suraj Hua Maddham;Saathiya;Main Agar Kahoon;Tumhe Apna Banane Ka;Sandese Aate Hain;Ye Dil Deewana;Do Pal;Dil Ibadat;Mere Haath Mein;Panchi Nadiyan;Ae Meri Zohra Jabeen;Humko Humise Chura Lo;Tanha Dil",
+        ["Kishore Kumar"] = "Mere Sapno Ki Rani;Chingari Koi Bhadke;Ek Ladki Bheegi Bhaagi Si;Roop Tera Mastana;Pal Pal Dil Ke Paas;Yeh Shaam Mastani;Zindagi Ke Safar Mein;Mere Naina Sawan Bhadon;O Saathi Re;Khaike Paan Banaras Wala;Dil Aaj Shayar Hai;Aane Wala Pal;Yeh Jo Mohabbat Hai;Kuchh To Log Kahenge;Pyar Diwana Hota Hai",
+        ["Lata Mangeshkar"] = "Lag Ja Gale;Ajeeb Dastan Hai Yeh;Pyar Kiya To Darna Kya;Tere Bina Jiya Jaye Na;Aayega Aanewala;Ae Mere Watan Ke Logo;Tujhe Dekha To;Chalte Chalte;Dil Hum Hum Kare;Yeh Kahan Aa Gaye Hum;Naam Gum Jayega;Mera Saaya;Kabhi Kabhie;Pyar Hua Ikrar Hua;Jiya Jale",
+        ["Mohammed Rafi"] = "Baharon Phool Barsao;Chaudhvin Ka Chand;Yeh Duniya Yeh Mehfil;Kya Hua Tera Wada;Badan Pe Sitare;Din Dhal Jaye;Chahunga Main Tujhe;Tum Mujhe Yun;Aaj Mausam Bada Beimaan;Suhani Raat Dhal Chuki;Yeh Reshmi Zulfein;Teri Pyari Pyari Surat;Ehsan Tera Hoga;Pukarta Chala Hoon;Khuda Bhi Aasman Se",
+        ["A.R. Rahman"] = "Jai Ho;Tum Ho;Kun Faya Kun;Dil Se Re;Chaiyya Chaiyya;Tere Bina;Humma Humma;Khwaja Mere Khwaja;Ok Jaanu;Vande Mataram;Roja Janeman;Mala;Muqabla;Urvasi Urvasi;Ye Jo Des Hai Tera",
+        ["Pritam"] = "Kabira;Tum Hi Ho Bandhu;Subhanallah;Channa Mereya;Ae Dil Hai Mushkil;Tum Se Hi;Pehli Baar;Sooraj Dooba Hai;Kala Chashma;Laal Ishq;Bulleya;Dilliwaali Girlfriend;Ghungroo;Malang;Zaalima",
+        ["Anirudh Ravichander"] = "Why This Kolaveri Di;Chellamma;Vaathi Coming;Arabic Kuthu;Jalabulajangu;Rowdy Baby;Hukum;Badass;Ranjithame;Zinda Banda;Chaleya;Ullaallaa;Naa Ready;Tum Tum;Ruler",
+        ["Vishal Mishra"] = "Kaise Hua;Tum Se Hi;Khairiyat;Hawayein;Pal;Soulmate;Aaj Bhi;Kaise Hua Kabir Singh;Dil Mein Ho Tum;Raataan Lambiyan;Chal Ghar Chalen;Oh Aasman Walle;Tere Liye;Mera Hua;Tu Hai Ki Nahi",
+        ["Karan Aujla"] = "Softly;Tauba Tauba;Winning Speech;Chitta Kurta;Admirin You;Jee Ni Lagda;52 Bars;On Top;Don't Look;Players;Wavy;Yaar Tera Superstar;Bachke Bachke;Mexico;Jhanjhar",
+        ["Prateek Kuhad"] = "Cold Mess;Kasoor;Tum Jab Paas;Khone Do;Tune Kaha;Tum Mere Ho;Kahaani Suno;Dil Beparwah;Fiction;Raat Ke Nashe Mein;Goodbye;Saajna;Kya Karein;Choti Si Baat;Waheguru",
+        ["Seedhe Maut"] = "Namastute;Nanchaku;Khush Raho;Teri K====;Rap Do;Bhoot Bhaag;Shaktimaan;Gandi Aulad;Lunch Break;2 Ki;Jaa Rahe Ho;Kyun;Sanki;Meri Baat;Chaska",
+        ["MC Stan"] = "Insaan;Basti Ka Hasti;Tadipaar;Hustle;Khauf;Wata;Dekh Kaun Aaya;Mere Mann;Rider;Mere Jaisa Nahi;Ek Din Pyar;Kismat;Bhula Diya;Chaand;Jaan Se",
+        ["Tanishk Bagchi"] = "Tareefan;Kamariya;Dilbar;Saki Saki;Hauli Hauli;Ghungroo;Cham Cham;Shona Shona;Tum Hi Aana;Aankh Marey;Mera Hai Tu;Dheeme Dheeme;Kudiye Ni;Lagdi Lahore Di;Kamli",
+        ["Bollywood Hits"] = "Kesariya;Apna Bana Le;Jhoome Jo Pathaan;Chaleya;Tum Hi Ho;Raataan Lambiyan;Kala Chashma;Besharam Rang;Gerua;Ghungroo;Manike;Satranga;Zinda Banda;What Jhumka;Heeriye",
+        ["Punjabi"] = "Brown Munde;Lover;Softly;295;Excuse;Tauba Tauba;Moosetape;Laembadgini;Patola;Do You Know;Born To Shine;Chitta Kurta;Pasoori;Admirin You;Winning Speech",
+        ["Hindi Rap"] = "Machayenge;Mere Gully Mein;Insaan;Namastute;Kohinoor;Khatam Hone Wala;Mantoiyat;Basti Ka Hasti;Nanchaku;Yeh Mera Bombay;Tadipaar;Elevated;Joota Phek Ke;Samajh Mein Aaya Kya;Hustle",
+        ["Lofi Hindi"] = "Kahani Suno;Tum Hi Ho Lofi;Kesariya Lofi;Raabta Lofi;Channa Mereya Lofi;Pehli Nazar Mein Lofi;Heeriye Lofi;Apna Bana Le Lofi;Satranga Lofi;Tera Ban Jaunga Lofi;Phir Bhi Tumko Chahunga Lofi;Maan Meri Jaan Lofi;Sajni Lofi;Humsafar Lofi;Pasoori Lofi",
+        ["90s Bollywood"] = "Tujhe Dekha To;Chaiyya Chaiyya;Pardesi Pardesi;Kuch Kuch Hota Hai;Tum Paas Aaye;Ek Ladki Ko Dekha;Dil To Pagal Hai;Jaadu Teri Nazar;Mera Dil Bhi Kitna Pagal Hai;Chura Ke Dil Mera;Dola Re Dola;Tip Tip Barsa Pani;Akele Hum Akele Tum;Aankhon Mein Teri;Pehla Nasha",
+        ["Romantic Hindi"] = "Tum Hi Ho;Raabta;Kaise Hua;Tera Ban Jaunga;Khairiyat;Hamari Adhuri Kahani;Agar Tum Saath Ho;Pehli Nazar Mein;Muskurane Ki Wajah;Phir Bhi Tumko Chahunga;Tere Liye;Tujh Mein Rab Dikhta Hai;Kabira;Bol Do Na Zara;Tum Se Hi",
+        ["The Weeknd"] = "Blinding Lights;Starboy;Save Your Tears;Can't Feel My Face;The Hills;Die For You;Earned It;Often;Call Out My Name;I Feel It Coming;Heartless;After Hours;Take My Breath;Out Of Time;Less Than Zero",
+        ["Drake"] = "God's Plan;One Dance;Hotline Bling;In My Feelings;Started From The Bottom;Passionfruit;Hold On We're Going Home;Nice For What;Toosie Slide;Rich Flex;Jimmy Cooks;Controlla;Energy;Laugh Now Cry Later;Take Care",
+        ["Eminem"] = "Lose Yourself;Without Me;The Real Slim Shady;Not Afraid;Love The Way You Lie;Stan;Mockingbird;Rap God;Godzilla;Venom;Till I Collapse;Sing For The Moment;Cleanin Out My Closet;The Monster;Killshot",
+        ["Ed Sheeran"] = "Shape Of You;Perfect;Thinking Out Loud;Photograph;Castle On The Hill;Bad Habits;Shivers;Galway Girl;Sing;Happier;I Don't Care;Eyes Closed;Lego House;The A Team;Celestial",
+        ["Taylor Swift"] = "Shake It Off;Blank Space;Love Story;Anti-Hero;Cruel Summer;Bad Blood;Style;Lover;Willow;Cardigan;You Belong With Me;We Are Never Ever Getting Back Together;Fortnight;Delicate;Look What You Made Me Do",
+        ["Post Malone"] = "Circles;Sunflower;Rockstar;Congratulations;Better Now;White Iverson;I Fall Apart;Wow;Goodbyes;Psycho;Chemical;Overdrive;Saint-Tropez;Take What You Want;Mourning",
+        ["Dua Lipa"] = "Levitating;Don't Start Now;New Rules;Houdini;One Kiss;Physical;IDGAF;Break My Heart;Dance The Night;Be The One;Hotter Than Hell;Illusion;Training Season;Cold Heart;Electricity",
+        ["Justin Bieber"] = "Baby;Sorry;Love Yourself;Peaches;Yummy;Ghost;Stay;What Do You Mean;Boyfriend;Intentions;Holy;Lonely;One Time;Company;Anyone",
+        ["Billie Eilish"] = "Bad Guy;Ocean Eyes;Lovely;Happier Than Ever;Bury A Friend;Everything I Wanted;When The Party's Over;Therefore I Am;Birds Of A Feather;What Was I Made For;Lunch;Your Power;No Time To Die;Ilomilo;Bellyache",
+        ["Travis Scott"] = "Sicko Mode;Goosebumps;Highest In The Room;Butterfly Effect;Antidote;Stargazing;Fein;Telekinesis;Franchise;Pick Up The Phone;Mamacita;Yosemite;Nightcrawler;Maria I'm Drunk;The Scotts",
+        ["Kendrick Lamar"] = "HUMBLE;DNA;Not Like Us;Swimming Pools;Money Trees;Alright;Poetic Justice;Bitch Don't Kill My Vibe;Love;Loyalty;Euphoria;All The Stars;Squabble Up;Luther;Count Me Out",
+        ["Coldplay"] = "Yellow;Viva La Vida;Fix You;The Scientist;Paradise;A Sky Full Of Stars;Clocks;Hymn For The Weekend;Higher Power;My Universe;Adventure Of A Lifetime;Something Just Like This;Magic;Every Teardrop Is A Waterfall;Speed Of Sound",
+        ["Imagine Dragons"] = "Believer;Thunder;Radioactive;Demons;Whatever It Takes;Bones;It's Time;On Top Of The World;Enemy;Natural;Birds;Sharks;Warriors;Follow You;Zero",
+        ["Bruno Mars"] = "Uptown Funk;Just The Way You Are;Locked Out Of Heaven;When I Was Your Man;Treasure;Grenade;24K Magic;That's What I Like;Leave The Door Open;Die With A Smile;The Lazy Song;Count On Me;Versace On The Floor;Marry You;Finesse",
+        ["Ariana Grande"] = "7 Rings;Thank U Next;Positions;Side To Side;Into You;No Tears Left To Cry;Break Free;God Is A Woman;Problem;Dangerous Woman;One Last Time;Bang Bang;Love Me Harder;We Can't Be Friends;Yes And",
+        ["Linkin Park"] = "In The End;Numb;Faint;Crawling;What I've Done;Somewhere I Belong;Bleed It Out;New Divide;Breaking The Habit;One Step Closer;Heavy;Castle Of Glass;Burn It Down;Papercut;Given Up",
+        ["Juice WRLD"] = "Lucid Dreams;All Girls Are The Same;Robbery;Wasted;Bandit;Legends;Come And Go;Righteous;Armed And Dangerous;Wishing Well;Hear Me Calling;Lean Wit Me;Conversations;Fine China;Life's A Mess",
+        ["XXXTentacion"] = "SAD!;Moonlight;Jocelyn Flores;Changes;Look At Me;Revenge;Hope;Fuck Love;Everybody Dies In Their Nightmares;Royalty;Numb;Bad Vibes Forever;Save Me;The Explanation;Riot",
+        ["Alan Walker"] = "Faded;Alone;Sing Me To Sleep;The Spectre;On My Way;Darkside;Lily;Different World;Play;All Falls Down;Ignite;Lost Control;Alone Pt II;Diamond Heart;Hero",
+        ["Marshmello"] = "Happier;Alone;Silence;Friends;Wolves;Summer;Blocks;Check This Out;Find Me;Light It Up;Takeover;Here With Me;Be Kind;Tell Me;Chasing Colors",
+        ["Rihanna"] = "Umbrella;We Found Love;Diamonds;Only Girl In The World;Work;Stay;Needed Me;Don't Stop The Music;S&M;Rude Boy;Pon De Replay;What's My Name;Where Have You Been;Love On The Brain;Disturbia",
+        ["Kanye West"] = "Stronger;Gold Digger;Heartless;Power;Jesus Walks;All Of The Lights;Runaway;Flashing Lights;Homecoming;Love Lockdown;Good Life;Black Skinhead;Famous;Bound 2;Niggas In Paris",
+        ["Lil Nas X"] = "Old Town Road;Montero Call Me By Your Name;Industry Baby;Sun Goes Down;That's What I Want;Thats A Fact;Panini;Rodeo;Holiday;Scoop;Dolla Sign Slime;Star Walkin;Late To Da Party;Late To Da Party;J Christ",
+        ["Sia"] = "Chandelier;Cheap Thrills;Unstoppable;Elastic Heart;The Greatest;Titanium;Snowman;Bird Set Free;Alive;Big Girls Cry;Move Your Body;Reaper;Never Give Up;Cheap Thrills Remix;Eye Of The Needle",
+    }
+    local function catStubs(name)
+        local raw = CAT_RAW[name]
+        if not raw then return nil end
+        local out = {}
+        for t in raw:gmatch("[^;]+") do
+            if #t > 1 then
+                local isArtist = not (name == "Bollywood Hits" or name == "Punjabi" or name == "Hindi Rap" or name == "Lofi Hindi" or name == "90s Bollywood" or name == "Romantic Hindi")
+                table.insert(out, { src = "stub", id = "stub:" .. name .. ":" .. t, title = t, artist = isArtist and name or "", q = isArtist and (t .. " " .. name) or t, dur = 0, url = "", full = false })
+            end
+        end
+        return out
+    end
     M.ind = { active = nil, results = {} }
     local renderInd
     local function loadBrowse(name, query, byArtist)
         M.ind.active = name
-        M.ind.results = {}
+        M.ind.results = catStubs(query and name or name) or {}
+        M.ind.loading = (#M.ind.results == 0)
         renderInd()
         task.spawn(function()
             local out, seen = {}, {}
@@ -15632,17 +16010,35 @@ pcall(function()
             end
             if byArtist then addDz(jget("https://api.deezer.com/search?q=" .. enc('artist:"' .. name .. '"') .. "&limit=40")) end
             if #out < 10 then addDz(jget("https://api.deezer.com/search?q=" .. enc(query or name) .. "&limit=40")) end
+            if M.ind.active ~= name then return end
+            if #out > 0 then
+                if M.ind.results[1] and M.ind.results[1].src == "stub" and M.cur and M.cur.src == "stub" then
+                    -- user already playing a stub: don't yank the list under them
+                else
+                    M.ind.results = out
+                    if M.view == "ind" then renderInd() end
+                end
+                prefetch(out)
+            end
+            local base = #out
+            local extra = {}
             local res = { {}, {} }
             local done = 0
             task.spawn(function() res[1] = sAudius(query or name); done = done + 1 end)
             task.spawn(function() res[2] = sJamendo(query or name); done = done + 1 end)
             local t0 = tick()
-            while done < 2 and tick() - t0 < 6 do task.wait(0.05) end
-            for _, grp in ipairs(res) do for _, t in ipairs(grp) do table.insert(out, t) end end
+            while done < 2 and tick() - t0 < 8 do task.wait(0.05) end
+            for _, grp in ipairs(res) do for _, t in ipairs(grp) do table.insert(out, t); table.insert(extra, t) end end
             if M.ind.active == name then
-                M.ind.results = out
-                if M.view == "ind" then renderInd() end
-                prefetch(out)
+                M.ind.loading = false
+                if M.view == "ind" then
+                    if base == 0 then if #(M.ind.results or {}) == 0 then renderInd() end
+                    elseif M.ind.results == out then
+                        for k, t in ipairs(extra) do
+                            trackRow(t, 10 + base + k, function() M.setQueue(M.ind.results, base + k) end, true)
+                        end
+                    end
+                end
             end
         end)
     end
@@ -15659,17 +16055,208 @@ pcall(function()
         for _, n in ipairs(names or {}) do mkChip(n, nil) end
         for _, qq in ipairs(queries or {}) do mkChip(qq[1], qq[2]) end
     end
+    -- ===== DOWNLOAD MANAGER: one-time bulk download, afterwards songs play from the local file (no network) =====
+    M.dl = { running = false, stop = false, done = 0, total = 0, fail = 0, label = "" }
+    local function dlText()
+        local d = M.dl
+        if d.running then return string.format("Downloading %s  %d/%d  (failed %d)   now: %s\nKeep this window open. First songs can take ~10s each.", d.label, d.done, d.total, d.fail, tostring(d.now or "")) end
+        if d.total > 0 then return string.format("Finished %s: %d saved, %d failed. Tap songs - they play from your device now.", d.label, d.done, d.fail) end
+        return "Tip: DOWNLOAD saves songs on your device once, then they play instantly with no loading."
+    end
+    local function dlRefreshLabel() if M.dl.lbl and M.dl.lbl.Parent then M.dl.lbl.Text = dlText() end end
+    local function dlResolve(stub)
+        local fns = { sDeezer, sAudius, sJamendo }
+        local lt = stub.title:lower():sub(1, 6)
+        for _, fn in ipairs(fns) do
+            local ok, list = pcall(fn, stub.q or (stub.title .. " " .. stub.artist))
+            if ok and type(list) == "table" then
+                for _, c in ipairs(list) do if c.url and c.url ~= "" and c.title:lower():find(lt, 1, true) then return c end end
+                if list[1] and list[1].url and list[1].url ~= "" then return list[1] end
+            end
+        end
+        return nil
+    end
+    local function dlRun(stubs, label)
+        local d = M.dl
+        if d.running then return end
+        d.running, d.stop, d.done, d.fail, d.total, d.label = true, false, 0, 0, #stubs, label
+        task.spawn(function()
+            local idx, active = 0, 0
+            local function worker()
+                active = active + 1
+                while not d.stop and alive() do
+                    idx = idx + 1
+                    local stub = stubs[idx]
+                    if not stub then break end
+                    if dlHas(stub) then
+                        d.done = d.done + 1
+                    else
+                        d.now = stub.title
+                        local found = dlResolve(stub)
+                        local okFile = false
+                        if found then
+                            local path = ensureFile(found, nil, nil, function() return d.stop end)
+                            if path then
+                                dlIndex[stub.id] = { src = found.src, id = found.id, title = found.title, artist = found.artist, cover = found.cover, dur = found.dur, url = found.url, full = found.full }
+                                dlDirty = true
+                                okFile = true
+                            end
+                        end
+                        if okFile then d.done = d.done + 1 else d.fail = d.fail + 1 end
+                        if d.done % 8 == 0 then dlSave() end
+                        if d.fail >= 3 and d.done == 0 then   -- nothing works: network is blocked, stop wasting time
+                            d.stop = true
+                            d.label = d.label .. " (network blocked: " .. tostring(M.lastErr) .. " - tap NET TEST)"
+                        end
+                    end
+                    dlRefreshLabel()
+                end
+                active = active - 1
+            end
+            for _ = 1, 2 do task.spawn(worker) end
+            task.wait(0.5)
+            while active > 0 and alive() do task.wait(0.4) end
+            dlSave()
+            d.running = false
+            dlRefreshLabel()
+        end)
+    end
+    local function allStubs(names)
+        local out = {}
+        for _, n in ipairs(names) do for _, t in ipairs(catStubs(n) or {}) do table.insert(out, t) end end
+        return out
+    end
+    local function dlBar()
+        local row = mk("Frame", list, { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, LayoutOrder = 6, ZIndex = 282 })
+        mk("UIListLayout", row, { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder })
+        local function btn(txt, fn, col)
+            local b = mk("TextButton", row, { Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = col or ROW, Text = txt, TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBold, TextSize = 10.5, AutoButtonColor = true, ZIndex = 283 })
+            mk("UIPadding", b, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
+            mk("UICorner", b, { CornerRadius = UDim.new(0, 8) })
+            b.MouseButton1Click:Connect(function() pcall(fn); dlRefreshLabel() end)
+        end
+        btn("⬇ THIS LIST", function()
+            local cur = M.ind.active and catStubs(M.ind.active)
+            if cur then dlRun(cur, M.ind.active) end
+        end, rgb(30, 120, 70))
+        btn("⬇ ALL INDIAN", function()
+            local names = {}
+            for _, n in ipairs(INDIAN) do table.insert(names, n) end
+            for _, q in ipairs(INDIAN_Q) do table.insert(names, q[1]) end
+            dlRun(allStubs(names), "ALL INDIAN")
+        end, rgb(30, 120, 70))
+        btn("⬇ ALL INTL", function() dlRun(allStubs(INTL), "ALL INTERNATIONAL") end, rgb(30, 120, 70))
+        btn("✖ STOP", function() M.dl.stop = true end, rgb(150, 40, 40))
+        btn("📦 GET PACK", function()
+            local d = M.dl
+            if d.running then return end
+            if not packBase() then
+                if d.lbl then d.lbl.Text = "No pack set. Put  getgenv().TXR_MUSIC_PACK = \"https://raw.githubusercontent.com/YOU/REPO/main/\"  above the script, then tap GET PACK." end
+                return
+            end
+            d.running, d.stop, d.done, d.fail, d.total, d.label = true, false, 0, 0, 0, "SONG PACK"
+            task.spawn(function()
+                packIdx = nil
+                local idx = packLoad()
+                if not idx then d.running = false; d.total = 0; if d.lbl then d.lbl.Text = "Could not read the pack index (dl_index_v1.json). Check the link / repo is public." end; return end
+                local list = {}
+                for sid, e in pairs(idx) do table.insert(list, sid) end
+                d.total = #list
+                local i, active = 0, 0
+                local function worker()
+                    active = active + 1
+                    while not d.stop and alive() do
+                        i = i + 1
+                        local sid = list[i]
+                        if not sid then break end
+                        if dlHas({ id = sid }) then d.done = d.done + 1
+                        else
+                            local e = packEntry(sid)
+                            d.now = e and e.title or sid
+                            local path = e and ensureFile(e, nil, nil, function() return d.stop end)
+                            if path then
+                                local keep = {}
+                                for k, v in pairs(e) do keep[k] = v end
+                                dlIndex[sid] = keep; dlDirty = true
+                                d.done = d.done + 1
+                            else d.fail = d.fail + 1 end
+                            if d.done % 8 == 0 then dlSave() end
+                        end
+                        dlRefreshLabel()
+                    end
+                    active = active - 1
+                end
+                for _ = 1, 3 do task.spawn(worker) end
+                task.wait(0.5)
+                while active > 0 and alive() do task.wait(0.4) end
+                dlSave()
+                d.running = false
+                dlRefreshLabel()
+            end)
+        end, rgb(120, 80, 30))
+        btn("🔧 NET TEST", function()
+            if M.dl.testing then return end
+            M.dl.testing = true
+            task.spawn(function()
+                local lines = {}
+                local hosts = {
+                    { "Deezer", "https://api.deezer.com/chart/0/tracks?limit=1" },
+                    { "Audius", "https://api.audius.co/v1/tracks/trending?limit=1&app_name=TXR" },
+                    { "Jamendo", "https://api.jamendo.com/v3.0/tracks/?client_id=709fa152&format=json&limit=1" },
+                    { "RobloxDen", "https://robloxden.com/music-codes" },
+                }
+                local function show() if M.dl.lbl and M.dl.lbl.Parent then M.dl.lbl.Size = UDim2.new(1, 0, 0, 90); M.dl.lbl.Text = table.concat(lines, "\n") end end
+                for _, h in ipairs(hosts) do
+                    local r1, r2 = "req: timeout", "HttpGet: timeout"
+                    local t0 = tick()
+                    local d1, d2 = false, false
+                    task.spawn(function()
+                        local ok, r = pcall(S.req, { Url = h[2], Method = "GET" })
+                        if ok and r then r1 = "req: HTTP " .. tostring(r.StatusCode or r.Status) .. " " .. string.format("%.1fs", tick() - t0) elseif not ok then r1 = "req: error" else r1 = "req: nil" end
+                        d1 = true
+                    end)
+                    task.spawn(function()
+                        local ok, r = pcall(function() return game:HttpGet(h[2], true) end)
+                        if ok and type(r) == "string" then r2 = "HttpGet: ok " .. string.format("%.1fs", tick() - t0) else r2 = "HttpGet: error" end
+                        d2 = true
+                    end)
+                    while not (d1 and d2) and tick() - t0 < 10 do task.wait(0.1) end
+                    lines[#lines + 1] = h[1] .. "  ->  " .. r1 .. "  |  " .. r2
+                    show()
+                end
+                lines[#lines + 1] = "Test done. Send me a screenshot of this."
+                show()
+                M.dl.testing = false
+            end)
+        end, rgb(60, 60, 120))
+        M.dl.lbl = mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, LayoutOrder = 7, Text = dlText(), TextColor3 = rgb(150, 190, 160), Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 282 })
+    end
+    task.delay(25, function()
+        if not canUse() then return end
+        local warm = {}
+        for i = 1, 6 do table.insert(warm, INDIAN[i]) end
+        for i = 1, 3 do table.insert(warm, INTL[i]) end
+        for _, n in ipairs(warm) do
+            if not alive() then return end
+            while M.buffering and alive() do task.wait(0.5) end
+            pcall(jget, "https://api.deezer.com/search?q=" .. enc('artist:"' .. n .. '"') .. "&limit=40")
+            task.wait(1.5)
+        end
+    end)
     function renderInd()
         clearList()
         chipGroup("🇮🇳  INDIAN ARTISTS", INDIAN, 0, true, nil)
         chipGroup("🇮🇳  INDIAN MOODS", nil, 2, false, INDIAN_Q)
         chipGroup("🌍  INTERNATIONAL", INTL, 4, true, nil)
+        dlBar()
         if M.ind.active then
-            mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, LayoutOrder = 6, Text = M.ind.active .. "  •  " .. #M.ind.results .. " songs  (30s previews play instantly, FULL badge = full track)", TextColor3 = rgb(160, 165, 175), Font = Enum.Font.GothamMedium, TextSize = 8.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 282 })
+            mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, LayoutOrder = 8, Text = M.ind.active .. "  •  " .. #M.ind.results .. " songs  (30s previews play instantly, FULL badge = full track)", TextColor3 = rgb(160, 165, 175), Font = Enum.Font.GothamMedium, TextSize = 8.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 282 })
             for i, tr in ipairs(M.ind.results) do
                 trackRow(tr, 10 + i, function() M.setQueue(M.ind.results, i) end, true)
             end
-            if #M.ind.results == 0 then note("Loading...") end
+            if #M.ind.results == 0 then
+                mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, LayoutOrder = 9, Text = M.ind.loading and "Loading..." or ("No songs came back (API busy or blocked). Tap the chip again.  audius: " .. tostring(M.diag.au) .. " | jamendo: " .. tostring(M.diag.jm) .. " | deezer: " .. tostring(M.diag.dz) .. "  [" .. tostring(M.lastErr) .. "]"), TextColor3 = rgb(150, 155, 165), Font = Enum.Font.GothamMedium, TextSize = 10, TextWrapped = true, ZIndex = 282 })
+            end
         end
     end
 
@@ -15792,11 +16379,14 @@ pcall(function()
             return
         end
         note("Searching...")
+        M.searchTok = (M.searchTok or 0) + 1
+        local mySearch = M.searchTok
         searchAll(q, function(res)
+            if mySearch ~= M.searchTok then return end
             M.results = res
             if M.view == "search" then
                 if #res == 0 then
-                    note("No results.  (audius: " .. tostring(M.diag.au) .. " | jamendo: " .. tostring(M.diag.jm) .. " | deezer: " .. tostring(M.diag.dz) .. ")\nCheck your executor's HTTP access, or paste a direct mp3 link.")
+                    note("No results.  (audius: " .. tostring(M.diag.au) .. " | jamendo: " .. tostring(M.diag.jm) .. " | deezer: " .. tostring(M.diag.dz) .. ")  [" .. tostring(M.lastErr) .. "]\nCheck your executor's HTTP access, or paste a direct mp3 link.")
                 else
                     renderResults()
                     prefetch(res)   -- warm the cache so tapping a song is instant
@@ -15866,7 +16456,7 @@ pcall(function()
         if tr.cover and tr.cover ~= "" then loadWebImageAsync(tr.cover, ui.cover) else ui.cover.Image = "" end
     end
     task.spawn(function()   -- light UI ticker (only does work while the panel is open)
-        while panel.Parent do
+        while panel.Parent and alive() do
             task.wait(0.25)
             if panel.Visible and not drag then
                 local len = snd.TimeLength
@@ -15908,6 +16498,11 @@ pcall(function()
     end
     closeBtn.MouseButton1Click:Connect(closePanel)
 
+    -- header close (X) button removed: hide it and re-fit the remaining buttons (ME, SRC, •••, -) flush to the edge
+    pcall(function()
+        if UI.closeBtn then UI.closeBtn.Visible = false end
+        headerRightCluster.Size = UDim2.new(0, 144, 0, 24)
+    end)
     local musicBtn
     pcall(function()
         musicBtn = createHeaderBtn("🎵", function()
@@ -15924,7 +16519,7 @@ pcall(function()
             local ok = canUse()
             if musicBtn then
                 musicBtn.Visible = ok
-                headerRightCluster.Size = UDim2.new(0, ok and 208 or 175, 0, 24)
+                headerRightCluster.Size = UDim2.new(0, ok and 177 or 144, 0, 24)
             end
             if not ok and panel.Visible then panel.Visible = false end
         end)
@@ -15949,17 +16544,36 @@ pcall(function()
     Svc.Players.PlayerAdded:Connect(function() task.delay(5, M.broadcastAccess) end)
 
     -- ---------------- listener pill (people who hear the owner's live music) ----------------
-    local pill = mk("Frame", UI.gui, { Name = "TXRMusicPill", Size = UDim2.fromOffset(250, 30), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), BackgroundColor3 = rgb(16, 16, 20), BackgroundTransparency = 0.12, Visible = false, ZIndex = 900, Corner = UDim.new(1, 0), Stroke = { Color = GREEN, Thickness = 1.2, Transparency = 0.35 } })
+    local pill = mk("Frame", UI.gui, { Name = "TXRMusicPill", Size = UDim2.fromOffset(270, 30), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), BackgroundColor3 = rgb(16, 16, 20), BackgroundTransparency = 0.12, Visible = false, ZIndex = 900, Corner = UDim.new(1, 0), Stroke = { Color = GREEN, Thickness = 1.2, Transparency = 0.35 } })
     local pillTxt = mk("TextLabel", pill, { Size = UDim2.new(1, -44, 1, 0), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1, Text = "", TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 901 })
     local pillMute = mk("TextButton", pill, { Size = UDim2.fromOffset(24, 22), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -5, 0.5, 0), BackgroundColor3 = rgb(40, 40, 46), Text = "🔇", TextSize = 11, AutoButtonColor = false, ZIndex = 901, Corner = UDim.new(1, 0) })
-    function M.pillShow(tr) pillTxt.Text = "🎵 " .. tr.title .. " - " .. tr.artist; pill.Visible = true end
+    local function pillRefresh(sub)
+        local ls = M.liveState
+        if not M.follow then pillTxt.Text = "🔇 Live music muted - tap 🔊 to listen"; pillMute.Text = "🔊"; pill.Visible = true; return end
+        pillMute.Text = "🔇"
+        if ls and ls.tr then pillTxt.Text = "🎵 " .. ls.tr.title .. " - " .. ls.tr.artist .. (sub and ("  •  " .. sub) or ""); pill.Visible = true
+        else pill.Visible = false end
+    end
+    M.pillRefresh = pillRefresh
+    function M.pillShow(tr) pillRefresh(nil) end
     function M.pillHide() pill.Visible = false end
     pillMute.MouseButton1Click:Connect(function()
-        M.follow = false
-        M.token = M.token + 1; pcall(function() snd:Stop() end); M.cur = nil
-        if refreshNow then refreshNow() end
-        pillTxt.Text = "Music muted for this session"
-        task.delay(2.5, function() pill.Visible = false end)
+        if M.follow then
+            M.follow = false
+            M.token = M.token + 1; pcall(function() snd:Stop() end); M.cur = nil; M.remote = false
+            if refreshNow then refreshNow() end
+            pillRefresh(nil)
+        else
+            M.follow = true
+            local ls = M.liveState
+            if ls and ls.tr and ls.playing then
+                local pos = ls.pos + math.max(0, os.time() - ls.t)
+                M.queue = { ls.tr }; M.idx = 1
+                M.remote = true
+                M.play(ls.tr, pos, true)
+            end
+            pillRefresh("Loading...")
+        end
     end)
 
     -- ---------------- incoming packets ----------------
@@ -15977,31 +16591,54 @@ pcall(function()
                         for n in acc:gmatch("[^,]+") do set[n:lower()] = true end
                         M.allowed = set
                         M.refreshBtn()
-                    elseif M.follow and not isReplay then
+                    elseif not isReplay then
                         local f = {}
                         for part in (mn .. "|"):gmatch("(.-)|") do table.insert(f, part) end
                         local state, t, pos = f[1], tonumber(f[2]) or os.time(), tonumber(f[3]) or 0
                         local age = os.time() - t
-                        if age > 40 or age < -25 then return end
+                        if age > 120 or age < -60 then return end
                         if f[11] == "S" and f[12] ~= game.JobId then return end
-                        if state == "pre" or state == "play" then
-                            local tr = { src = f[4], id = f[5], dur = tonumber(f[6]) or 0, url = f[7], cover = f[8], title = f[9] or "Live", artist = f[10] or "", full = true }
-                            if tr.url and tr.url ~= "" then
-                                if state == "pre" then
-                                    task.spawn(function() pcall(ensureFile, tr) end)
-                                else
-                                    M.queue = { tr }; M.idx = 1
-                                    M.play(tr, pos + math.max(0, age), true)
-                                    if M.pillShow then M.pillShow(tr) end
+                        local ls = M.liveState
+                        local tr
+                        if state == "pre" or state == "play" or state == "sync" then
+                            tr = { src = f[4], id = f[5], dur = tonumber(f[6]) or 0, url = f[7], cover = f[8], title = f[9] or "Live", artist = f[10] or "", full = true }
+                            if not (tr.url and tr.url ~= "") then return end
+                        end
+                        if state == "play" or state == "sync" then M.liveState = { tr = tr, t = t, pos = pos, playing = true }
+                        elseif state == "pause" and ls then ls.playing = false; ls.pos = pos; ls.t = t
+                        elseif state == "resume" and ls then ls.playing = true; ls.pos = pos; ls.t = t
+                        elseif state == "stop" then M.liveState = nil end
+                        if not M.follow then if M.pillRefresh then M.pillRefresh(nil) end return end
+                        if state == "pre" then
+                            task.spawn(function() pcall(ensureFile, tr) end)
+                        elseif state == "sync" then
+                            local target = pos + math.max(0, age)
+                            local c = M.cur
+                            if c and M.remote and c.src == tr.src and tostring(c.id) == tostring(tr.id) then
+                                -- already on this song: only fix drift
+                                if not M.buffering and snd.IsLoaded and not M.userPause then
+                                    local ok, cp = pcall(function() return snd.TimePosition end)
+                                    if ok and math.abs(cp - target) > 3.5 and not M.partial then pcall(function() snd.TimePosition = target end) end
+                                    if not snd.IsPlaying and target < snd.TimeLength - 1 then pcall(function() snd:Resume() end) end
                                 end
+                            elseif (not c) or M.remote then
+                                -- joined late / missed the start: begin the song at the right second
+                                M.queue = { tr }; M.idx = 1
+                                M.play(tr, target, true)
+                                if M.pillRefresh then M.pillRefresh("Loading...") end
                             end
+                        elseif state == "play" then
+                            M.queue = { tr }; M.idx = 1
+                            M.play(tr, pos + math.max(0, age), true)
+                            if M.pillRefresh then M.pillRefresh("Loading...") end
                         elseif state == "pause" then
-                            snd:Pause()
+                            M.userPause = true; snd:Pause()
                         elseif state == "resume" then
                             pcall(function() snd.TimePosition = pos + math.max(0, age) end)
-                            snd:Resume()
+                            M.userPause = false; snd:Resume()
                         elseif state == "stop" then
-                            M.token = M.token + 1; pcall(function() snd:Stop() end); M.cur = nil; if refreshNow then refreshNow() end
+                            M.token = M.token + 1; pcall(function() snd:Stop() end); M.cur = nil; M.remote = false
+                            if refreshNow then refreshNow() end
                             if M.pillHide then M.pillHide() end
                         end
                     end
@@ -16011,4 +16648,194 @@ pcall(function()
         end
         return prevMus(msgStr, rawUserField, isReplay)
     end
+end)
+-- =========================================================
+-- ⚡ TXR PERFORMANCE ENGINE: Max FPS + low graphics (reversible), auto assist, iOS-safe music, memory janitor
+-- =========================================================
+pcall(function()
+    local P = { mode = 0, fps = 60, base = {}, touched = setmetatable({}, { __mode = "k" }), gen = 0 }
+    S.Perf = P
+    local RS = game:GetService("RunService")
+    local Lighting = game:GetService("Lighting")
+    local FILE = "TXR_Music/perf_mode.txt"
+    local NAMES = { [0] = "OFF", [1] = "AUTO", [2] = "BOOST", [3] = "ULTRA" }
+
+    -- live FPS meter (average over ~1s, costs almost nothing)
+    do
+        local acc, n, t0 = 0, 0, tick()
+        RS.Heartbeat:Connect(function(dt)
+            acc = acc + dt; n = n + 1
+            if tick() - t0 >= 1 then P.fps = math.floor(n / math.max(acc, 0.001) + 0.5); acc, n, t0 = 0, 0, tick() end
+        end)
+    end
+
+    local function remember(inst, prop)
+        local rec = P.touched[inst]
+        if not rec then rec = {}; P.touched[inst] = rec end
+        if rec[prop] == nil then
+            local ok, v = pcall(function() return inst[prop] end)
+            if ok then rec[prop] = { v = v } end
+        end
+    end
+    local function setp(inst, prop, val)
+        remember(inst, prop)
+        pcall(function() inst[prop] = val end)
+    end
+    local function restoreAll()
+        for inst, rec in pairs(P.touched) do
+            for prop, o in pairs(rec) do pcall(function() inst[prop] = o.v end) end
+            P.touched[inst] = nil
+        end
+        for k, v in pairs(P.base) do
+            if k == "quality" then pcall(function() settings().Rendering.QualityLevel = v end)
+            elseif k == "shadows" then pcall(function() Lighting.GlobalShadows = v end)
+            elseif k == "cap" then pcall(function() if setfpscap then setfpscap(v) end end) end
+        end
+        P.base = {}
+    end
+
+    local FX = { ParticleEmitter = true, Trail = true, Beam = true, Smoke = true, Fire = true, Sparkles = true }
+    local POST = { BloomEffect = true, BlurEffect = true, SunRaysEffect = true, DepthOfFieldEffect = true, ColorCorrectionEffect = false }
+    local function lowerOne(d, ultra)
+        if FX[d.ClassName] then setp(d, "Enabled", false)
+        elseif POST[d.ClassName] then setp(d, "Enabled", false)
+        elseif d:IsA("BasePart") then
+            setp(d, "CastShadow", false)
+            if ultra then
+                setp(d, "Material", Enum.Material.SmoothPlastic)
+                setp(d, "Reflectance", 0)
+                if d:IsA("MeshPart") then pcall(function() setp(d, "RenderFidelity", Enum.RenderFidelity.Performance) end) end
+            end
+        elseif ultra and (d:IsA("Decal") or d:IsA("Texture")) then
+            -- keep UI/our own stuff untouched; world textures only
+            setp(d, "Transparency", 1)
+        end
+    end
+
+    local function applyLow(level)   -- level: 2 BOOST, 3 ULTRA
+        P.gen = P.gen + 1
+        local my = P.gen
+        local ultra = (level == 3)
+        if P.base.quality == nil then pcall(function() P.base.quality = settings().Rendering.QualityLevel end) end
+        if P.base.shadows == nil then pcall(function() P.base.shadows = Lighting.GlobalShadows end) end
+        if P.base.cap == nil then P.base.cap = 60 end
+        pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
+        pcall(function() Lighting.GlobalShadows = false end)
+        pcall(function() if setfpscap then setfpscap(ultra and 240 or 120) end end)
+        pcall(function() sethiddenproperty(workspace.Terrain, "Decoration", false) end)
+        pcall(function() setp(workspace.Terrain, "WaterWaveSize", 0); setp(workspace.Terrain, "WaterReflectance", 0) end)
+        for _, d in ipairs(Lighting:GetDescendants()) do pcall(lowerOne, d, ultra) end
+        for _, d in ipairs(Lighting:GetChildren()) do pcall(lowerOne, d, ultra) end
+        task.spawn(function()   -- the world, in small slices so the game never freezes
+            local n = 0
+            for _, d in ipairs(workspace:GetDescendants()) do
+                if P.gen ~= my then return end
+                pcall(lowerOne, d, ultra)
+                n = n + 1
+                if n % 250 == 0 then task.wait() end
+            end
+        end)
+        if P.conn then P.conn:Disconnect() end
+        P.conn = workspace.DescendantAdded:Connect(function(d)   -- new objects are lowered too
+            if P.mode >= 2 then task.defer(function() pcall(lowerOne, d, P.mode == 3) end) end
+        end)
+    end
+
+    function P.set(mode)
+        P.mode = mode
+        P.gen = P.gen + 1
+        if P.conn then P.conn:Disconnect(); P.conn = nil end
+        restoreAll()
+        if mode == 1 then
+            pcall(function() if setfpscap then setfpscap(60) end end)   -- AUTO: smooth 60 cap, escalates only when needed
+        elseif mode >= 2 then
+            applyLow(mode)
+        end
+        pcall(function() S.writeF(FILE, tostring(mode)) end)
+        if P.refreshBtn then P.refreshBtn() end
+    end
+
+    -- AUTO assist: if FPS stays low, lower graphics step by step
+    task.spawn(function()
+        local lowFor = 0
+        while true do
+            task.wait(2)
+            if P.mode == 1 or P.mode == 2 then
+                if P.fps < 42 then lowFor = lowFor + 2 else lowFor = 0 end
+                if lowFor >= 8 then
+                    lowFor = 0
+                    if P.mode == 1 then P.autoEsc = 2; applyLow(2); P.mode = 1; P.escalated = 2
+                    elseif P.mode == 2 and P.fps < 30 then P.set(3) end
+                end
+            else lowFor = 0 end
+        end
+    end)
+
+    -- memory janitor: keeps FPS from sagging after long sessions
+    task.spawn(function()
+        while true do
+            task.wait(75)
+            pcall(function() collectgarbage("collect") end)
+            pcall(function()
+                local mem = collectgarbage("count")
+                if mem > 450000 and S.Music then
+                    -- script memory (KB) is huge: drop the music engine's network caches
+                    if S.Music.dropCaches then S.Music.dropCaches() end
+                end
+            end)
+        end
+    end)
+
+    -- settings drawer rows ---------------------------------------------------------------
+    local perfBtn, safeBtn
+    function P.refreshBtn()
+        pcall(function()
+            if perfBtn then
+                local extra = (P.mode == 1 and P.escalated) and " >LOW" or ""
+                perfBtn.Text = "  " .. sc("⚡  PERFORMANCE: " .. NAMES[P.mode] .. extra .. "  " .. P.fps .. " FPS")
+                perfBtn.TextColor3 = (P.mode == 0) and Colors.Text or rgb(60, 235, 130)
+            end
+            if safeBtn and S.Music then
+                safeBtn.Text = "  " .. sc("🍎  IOS SAFE MUSIC: " .. (S.Music.safe and "ON" or "OFF"))
+                safeBtn.TextColor3 = S.Music.safe and rgb(60, 235, 130) or Colors.Text
+            end
+        end)
+    end
+    local okMk = pcall(function()
+        perfBtn = createDrawerOption("⚡  PERFORMANCE: OFF", 20, function()
+            P.escalated = nil
+            P.set((P.mode + 1) % 4)
+        end)
+        safeBtn = createDrawerOption("🍎  IOS SAFE MUSIC: OFF", 21, function()
+            if S.Music then S.Music.safe = not S.Music.safe end
+            P.refreshBtn()
+        end)
+        perfBtn.TextXAlignment = Enum.TextXAlignment.Left
+        safeBtn.TextXAlignment = Enum.TextXAlignment.Left
+        -- the drawer height is recalculated by the original code every time it opens: add our two rows on top
+        local prev = S.refreshTagPermissions
+        S.refreshTagPermissions = function(...)
+            local r
+            if prev then r = prev(...) end
+            pcall(function()
+                UI.moreDrawer.Size = UDim2.fromOffset(176, UI.moreDrawer.Size.Y.Offset + 64)
+                P.refreshBtn()
+            end)
+            return r
+        end
+        pcall(function() UI.moreDrawer.Size = UDim2.fromOffset(176, UI.moreDrawer.Size.Y.Offset + 64) end)
+    end)
+    task.spawn(function()   -- keep the FPS number fresh while the drawer is open
+        while true do
+            task.wait(1.5)
+            if S.isMoreMenuOpen then P.refreshBtn() end
+        end
+    end)
+    P.refreshBtn()
+
+    -- restore the last chosen mode after the game has settled
+    task.delay(8, function()
+        local ok, v = pcall(function() return S.isF(FILE) and tonumber(S.readF(FILE)) or 0 end)
+        if ok and v and v > 0 and v <= 3 then P.set(math.floor(v)) end
+    end)
 end)
