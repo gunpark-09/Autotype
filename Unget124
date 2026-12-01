@@ -11226,7 +11226,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V31 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V32 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -16511,7 +16511,8 @@ pcall(function()
         local lay = headerRightCluster:FindFirstChildOfClass("UIListLayout")
         if lay then lay.SortOrder = Enum.SortOrder.LayoutOrder end
         pcall(function() meBtn.LayoutOrder = -10 end)
-        musicBtn.LayoutOrder = -9
+        musicBtn.LayoutOrder = -8
+        M.setBtnOrder = function(o) pcall(function() musicBtn.LayoutOrder = o end) end
         musicBtn.Visible = false
     end)
     function M.refreshBtn()
@@ -16519,7 +16520,7 @@ pcall(function()
             local ok = canUse()
             if musicBtn then
                 musicBtn.Visible = ok
-                headerRightCluster.Size = UDim2.new(0, ok and 177 or 144, 0, 24)
+                headerRightCluster.Size = UDim2.new(0, (ok and 177 or 144) + (S.__gearBtn and 33 or 0), 0, 24)
             end
             if not ok and panel.Visible then panel.Visible = false end
         end)
@@ -16741,6 +16742,14 @@ pcall(function()
         end)
     end
 
+    function P.save()
+        pcall(function() S.writeF(FILE, Svc.Http:JSONEncode({ mode = P.mode, cap = P.capOverride or 0, overlay = P.overlay and 1 or 0, jan = P.jan and 1 or 0, safe = (S.Music and S.Music.safe) and 1 or 0 })) end)
+    end
+    function P.applyCap()
+        if P.capOverride then pcall(function() if setfpscap then setfpscap(P.capOverride) end end) end
+    end
+    P.jan = true
+
     function P.set(mode)
         P.mode = mode
         P.gen = P.gen + 1
@@ -16751,7 +16760,8 @@ pcall(function()
         elseif mode >= 2 then
             applyLow(mode)
         end
-        pcall(function() S.writeF(FILE, tostring(mode)) end)
+        P.save()
+        P.applyCap()
         if P.refreshBtn then P.refreshBtn() end
     end
 
@@ -16775,7 +16785,7 @@ pcall(function()
     task.spawn(function()
         while true do
             task.wait(75)
-            pcall(function() collectgarbage("collect") end)
+            if P.jan then pcall(function() collectgarbage("collect") end) end
             pcall(function()
                 local mem = collectgarbage("count")
                 if mem > 450000 and S.Music then
@@ -16786,56 +16796,125 @@ pcall(function()
         end
     end)
 
-    -- settings drawer rows ---------------------------------------------------------------
-    local perfBtn, safeBtn
-    function P.refreshBtn()
+    -- ===== SETTINGS BUTTON (gear, right next to ME) + panel =====
+    local GREEN, OFFC = rgb(40, 230, 130), rgb(30, 38, 54)
+    local gearBtn, panel, pScale, fpsBig, memLbl
+    local modeBtns, capBtns, togs = {}, {}, {}
+    local overlay = mk("TextLabel", UI.gui, { Name = "TXRFpsOverlay", Size = UDim2.fromOffset(78, 20), Position = UDim2.new(0, 8, 0, 4), BackgroundColor3 = rgb(8, 10, 16), BackgroundTransparency = 0.35, Text = "", TextColor3 = GREEN, Font = Enum.Font.GothamBold, TextSize = 12, Visible = false, ZIndex = 9999 })
+    mk("UICorner", overlay, { CornerRadius = UDim.new(0, 6) })
+    local function memMB() local ok, v = pcall(function() return collectgarbage("count") / 1024 end); return ok and v or 0 end
+    local function fpsColor(f) return f >= 55 and GREEN or (f >= 35 and rgb(255, 205, 60) or rgb(255, 90, 90)) end
+
+    local function refresh()
         pcall(function()
-            if perfBtn then
-                local extra = (P.mode == 1 and P.escalated) and " >LOW" or ""
-                perfBtn.Text = "  " .. sc("⚡  PERFORMANCE: " .. NAMES[P.mode] .. extra .. "  " .. P.fps .. " FPS")
-                perfBtn.TextColor3 = (P.mode == 0) and Colors.Text or rgb(60, 235, 130)
+            if fpsBig then fpsBig.Text = P.fps .. " FPS"; fpsBig.TextColor3 = fpsColor(P.fps) end
+            if memLbl then memLbl.Text = string.format("Script RAM %.0f MB   •   %s", memMB(), (P.mode == 1 and P.escalated) and "AUTO (lowered)" or NAMES[P.mode]) end
+            for m, b in pairs(modeBtns) do b.BackgroundColor3 = (P.mode == m) and GREEN or OFFC; b.TextColor3 = (P.mode == m) and rgb(0, 0, 0) or Colors.Text end
+            for v, b in pairs(capBtns) do local on = ((P.capOverride or -1) == v); b.BackgroundColor3 = on and GREEN or OFFC; b.TextColor3 = on and rgb(0, 0, 0) or Colors.Text end
+            for k, t in pairs(togs) do
+                local on = t.get()
+                t.btn.Text = t.label .. ":  " .. (on and "ON" or "OFF")
+                t.btn.TextColor3 = on and GREEN or Colors.Text
             end
-            if safeBtn and S.Music then
-                safeBtn.Text = "  " .. sc("🍎  IOS SAFE MUSIC: " .. (S.Music.safe and "ON" or "OFF"))
-                safeBtn.TextColor3 = S.Music.safe and rgb(60, 235, 130) or Colors.Text
-            end
+            overlay.Visible = P.overlay and true or false
+            overlay.Text = P.fps .. " FPS"
+            overlay.TextColor3 = fpsColor(P.fps)
         end)
     end
-    local okMk = pcall(function()
-        perfBtn = createDrawerOption("⚡  PERFORMANCE: OFF", 20, function()
-            P.escalated = nil
-            P.set((P.mode + 1) % 4)
-        end)
-        safeBtn = createDrawerOption("🍎  IOS SAFE MUSIC: OFF", 21, function()
-            if S.Music then S.Music.safe = not S.Music.safe end
-            P.refreshBtn()
-        end)
-        perfBtn.TextXAlignment = Enum.TextXAlignment.Left
-        safeBtn.TextXAlignment = Enum.TextXAlignment.Left
-        -- the drawer height is recalculated by the original code every time it opens: add our two rows on top
-        local prev = S.refreshTagPermissions
-        S.refreshTagPermissions = function(...)
-            local r
-            if prev then r = prev(...) end
-            pcall(function()
-                UI.moreDrawer.Size = UDim2.fromOffset(176, UI.moreDrawer.Size.Y.Offset + 64)
-                P.refreshBtn()
-            end)
+    P.refreshBtn = refresh
+
+    local okUI = pcall(function()
+        panel = mk("Frame", UI.mainFrame, { Name = "TXRSettingsPanel", Size = UDim2.fromOffset(250, 300), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 50), BackgroundColor3 = rgb(10, 14, 24), BackgroundTransparency = 0.04, Visible = false, ZIndex = 80 })
+        mk("UICorner", panel, { CornerRadius = UDim.new(0, 12) })
+        mk("UIStroke", panel, { Color = Colors.PrimaryDark, Thickness = 1.2, Transparency = 0.3 })
+        pScale = mk("UIScale", panel, { Scale = 0 })
+        local box = mk("Frame", panel, { Size = UDim2.new(1, -16, 1, -12), Position = UDim2.fromOffset(8, 6), BackgroundTransparency = 1, ZIndex = 81 })
+        mk("UIListLayout", box, { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder })
+        local function label(txt, order, size, col, h)
+            return mk("TextLabel", box, { Size = UDim2.new(1, 0, 0, h or 16), BackgroundTransparency = 1, Text = txt, TextColor3 = col or Colors.Text, Font = Enum.Font.GothamBold, TextSize = size or 10, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = order, ZIndex = 82 })
+        end
+        label("⚙  SETTINGS", 1, 12, Colors.Primary, 18)
+        fpsBig = label("60 FPS", 2, 24, GREEN, 30)
+        memLbl = label("", 3, 9, rgb(150, 160, 180), 14)
+
+        local function rowOf(order, h)
+            local r = mk("Frame", box, { Size = UDim2.new(1, 0, 0, h or 26), BackgroundTransparency = 1, LayoutOrder = order, ZIndex = 82 })
+            mk("UIListLayout", r, { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder })
             return r
         end
-        pcall(function() UI.moreDrawer.Size = UDim2.fromOffset(176, UI.moreDrawer.Size.Y.Offset + 64) end)
+        local function chip(parent, txt, w, fn, ord)
+            local b = mk("TextButton", parent, { Size = UDim2.new(w, -3, 1, 0), BackgroundColor3 = OFFC, Text = txt, TextColor3 = Colors.Text, Font = Enum.Font.GothamBold, TextSize = 9.5, AutoButtonColor = true, LayoutOrder = ord or 0, ZIndex = 83 })
+            mk("UICorner", b, { CornerRadius = UDim.new(0, 7) })
+            b.MouseButton1Click:Connect(function() pcall(fn); refresh() end)
+            return b
+        end
+        label("GRAPHICS MODE", 4, 9, rgb(150, 160, 180), 12)
+        local r1 = rowOf(5)
+        for m = 0, 3 do modeBtns[m] = chip(r1, NAMES[m], 0.25, function() P.escalated = nil; P.set(m) end, m) end
+        label("FPS CAP", 6, 9, rgb(150, 160, 180), 12)
+        local r2 = rowOf(7)
+        local caps = { { "30", 30 }, { "60", 60 }, { "120", 120 }, { "240", 240 }, { "FREE", 999 } }
+        for i, c in ipairs(caps) do capBtns[c[2]] = chip(r2, c[1], 0.2, function() P.capOverride = c[2]; P.applyCap(); P.save() end, i) end
+
+        local function toggle(key, txt, order, get, set)
+            local b = mk("TextButton", box, { Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = OFFC, Text = txt, TextColor3 = Colors.Text, Font = Enum.Font.GothamBold, TextSize = 9.6, AutoButtonColor = true, LayoutOrder = order, ZIndex = 83 })
+            mk("UICorner", b, { CornerRadius = UDim.new(0, 7) })
+            togs[key] = { btn = b, label = txt, get = get }
+            b.MouseButton1Click:Connect(function() pcall(set); P.save(); refresh() end)
+        end
+        toggle("overlay", "📊  SHOW FPS ON SCREEN", 8, function() return P.overlay end, function() P.overlay = not P.overlay end)
+        toggle("safe", "🍎  IOS SAFE MUSIC", 9, function() return S.Music and S.Music.safe end, function() if S.Music then S.Music.safe = not S.Music.safe end end)
+        toggle("jan", "🧹  AUTO CLEAN MEMORY", 10, function() return P.jan end, function() P.jan = not P.jan end)
+        local clean = mk("TextButton", box, { Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = rgb(30, 90, 70), Text = "🧽  CLEAN NOW", TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBold, TextSize = 9.6, AutoButtonColor = true, LayoutOrder = 11, ZIndex = 83 })
+        mk("UICorner", clean, { CornerRadius = UDim.new(0, 7) })
+        clean.MouseButton1Click:Connect(function()
+            local before = memMB()
+            pcall(function() if S.Music and S.Music.dropCaches then S.Music.dropCaches() end end)
+            pcall(function() if S.Music and S.Music.trimFiles then S.Music.trimFiles() end end)
+            pcall(function() collectgarbage("collect") end)
+            clean.Text = string.format("🧽  CLEANED  (%.0f → %.0f MB)", before, memMB())
+            task.delay(2.5, function() clean.Text = "🧽  CLEAN NOW" end)
+            refresh()
+        end)
+        local isOpen = false
+        local function toggleP(force)
+            if force ~= nil then isOpen = force else isOpen = not isOpen end
+            if isOpen then
+                panel.Visible = true; refresh()
+                Svc.Tween:Create(pScale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+            else
+                Svc.Tween:Create(pScale, TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.In), { Scale = 0 }):Play()
+                task.delay(0.16, function() if not isOpen then panel.Visible = false end end)
+            end
+        end
+        gearBtn = createHeaderBtn("⚙", function() pcall(function() toggleMoreDrawer(false) end); toggleP() end, 28)
+        gearBtn.LayoutOrder = -9
+        pcall(function() gearBtn.TextSize = 15 end)
+        S.__gearBtn = true
+        pcall(function() headerRightCluster.Size = UDim2.new(0, headerRightCluster.Size.X.Offset + 33, 0, 24) end)
+        pcall(function() local mb = S.Music and S.Music.setBtnOrder; if mb then mb(-8) end end)
+        -- opening the quick-settings drawer closes this panel
+        pcall(function() UI.moreDrawer:GetPropertyChangedSignal("Visible"):Connect(function() if UI.moreDrawer.Visible and isOpen then toggleP(false) end end) end)
     end)
-    task.spawn(function()   -- keep the FPS number fresh while the drawer is open
+
+    task.spawn(function()
         while true do
-            task.wait(1.5)
-            if S.isMoreMenuOpen then P.refreshBtn() end
+            task.wait(1)
+            if P.overlay or (panel and panel.Visible) then refresh() end
         end
     end)
-    P.refreshBtn()
 
-    -- restore the last chosen mode after the game has settled
+    -- restore saved choices
     task.delay(8, function()
-        local ok, v = pcall(function() return S.isF(FILE) and tonumber(S.readF(FILE)) or 0 end)
-        if ok and v and v > 0 and v <= 3 then P.set(math.floor(v)) end
+        local ok, d = pcall(function() return S.isF(FILE) and Svc.Http:JSONDecode(S.readF(FILE)) or nil end)
+        if ok and type(d) == "table" then
+            P.overlay = (d.overlay == 1)
+            if d.jan == 0 then P.jan = false end
+            if d.cap and d.cap > 0 then P.capOverride = d.cap end
+            if d.safe == 1 and S.Music then S.Music.safe = true end
+            local m = tonumber(d.mode) or 0
+            if m > 0 and m <= 3 then P.set(math.floor(m)) else P.applyCap() end
+        end
+        refresh()
     end)
 end)
