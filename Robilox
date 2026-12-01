@@ -11297,7 +11297,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V38 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V39 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -17335,5 +17335,38 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
             end
         end
         return prevSync(msgStr, rawUserField, isReplay)
+    end
+end)
+-- =========================================================
+-- 🧊 TXR ANTI-HANG ENGINE: the follow button (and similar clicks) wrote big save files and rebuilt the leaderboard
+-- right inside the click = a visible freeze. Same work now happens a moment later, once, in the background.
+-- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
+pcall(function()
+    local origG, origP = saveGlobalProfilesDB, saveProfilePrefs
+    local gQ, pQ = false, false
+    saveGlobalProfilesDB = function(...)
+        if gQ then return end
+        gQ = true
+        task.delay(1.8, function() gQ = false; pcall(origG) end)
+    end
+    saveProfilePrefs = function(...)
+        if pQ then return end
+        pQ = true
+        task.delay(2.4, function() pQ = false; pcall(origP) end)
+    end
+    local origLB = S.refreshFollowersLeaderboard
+    if origLB then
+        local q, lastArgs = false, nil
+        S.refreshFollowersLeaderboard = function(...)
+            lastArgs = table.pack(...)
+            if q then return end
+            q = true
+            task.delay(0.25, function()
+                q = false
+                local a = lastArgs
+                pcall(origLB, table.unpack(a, 1, a.n))
+            end)
+        end
     end
 end)
