@@ -46,6 +46,7 @@ local rgb, csk = Color3.fromRGB, ColorSequenceKeypoint.new
 --                 accumulated dt, so every animation/effect keeps the exact same speed.
 -- No animation, glow, gradient or effect is ever switched off.
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 pcall(function()
     local realRun = Svc.Run
     local osclock = os.clock
@@ -120,6 +121,7 @@ pcall(function()
         return hub
     end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function proxyFor(hub, signal)
         local p = {}
         function p:Connect(fn) return hub.connect(fn) end
@@ -168,6 +170,7 @@ local SmallCapsMap = {
     q = "ǫ", r = "ʀ", s = "ꜱ", t = "ᴛ", u = "ᴜ", v = "ᴠ", w = "ᴡ", x = "x",
     y = "ʏ", z = "ᴢ"
 }
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function sc(str)
     if not str then return "" end
     return (tostring(str):lower():gsub("%a", function(ch)
@@ -265,6 +268,7 @@ end)
 -- =========================================================
 -- 💎 UNLIMITED PROCEDURAL + VERIFIED RICH ROBLOX ACCOUNTS ENGINE (100% CLEAN A/a FONTS - ZERO BOXES)
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local HandcraftedRichAccounts = {
     { user = "xValkyrie_RBLX", disp = "Valkyrie", uid = 156, bio = "Limited Collector • 12M+ RAP • Violet Valkyrie Owner", style = "BOTH", av = "https://images.unsplash.com/photo-1614850523459-c2f4c699c52e?w=300&q=80", ban = "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&q=80", mood = "💎 " .. sc("TRADING") },
     { user = "Kairo_Dominus", disp = "KAIRO", uid = 261, bio = "Dominus Empyreus • Dev & Builder since 2014", style = "BANNER_ONLY", ban = "https://images.unsplash.com/photo-1534796636912-3b95b3ab5986?w=600&q=80", mood = "👑 " .. sc("CHILLING") },
@@ -310,6 +314,7 @@ local RichFirstNames = {
     "Yuna", "Mina", "Hana", "Reina", "Aoi", "Sakura", "Kaede", "Rina", "Noa", "Mei"
 }
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local RichMidWords = {
     "Valk", "Lux", "Void", "Frost", "Noir", "Blaze", "Storm", "Apex", "Nova", "Zero",
     "Soul", "Ash", "Zen", "Hex", "Flux", "Kuro", "Shiro", "Aether", "Drift", "Vibe",
@@ -364,6 +369,7 @@ local RichMoodsPool = {
 }
 
 -- 100% Pure Anime / Cyberpunk / Neon 3D Art PFPs (Zero Real Human Photos!)
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local RichPfpUrls = {
     "https://images.unsplash.com/photo-1614850523459-c2f4c699c52e?w=240&q=75",
     "https://images.unsplash.com/photo-1635322966219-b75ed372eb01?w=240&q=75",
@@ -431,6 +437,7 @@ local function styleRichDisplayName(baseName, variantSeed)
     end
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local RichAccountsPool = {}
 local UsedAccountUsernames = {}
 
@@ -511,6 +518,7 @@ local function generateProceduralRichAccount(serialIdx)
     }
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 for i = 1, 200 do
     table.insert(RichAccountsPool, generateProceduralRichAccount(i))
 end
@@ -609,6 +617,7 @@ local FollowerTop5Themes = {
 }
 
 -- Master State & UI Tables
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local S = {
     setClip = setclipboard or toclipboard or (syn and syn.write_clipboard) or function() end,
     req = (syn and syn.request) or (http and http.request) or http_request or request,
@@ -723,6 +732,7 @@ local S = {
 -- =========================================================
 -- 🔐 HARDENED MULTI-LAYER OWNER & PACKET SECURITY GUARD
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function isVerifiedOwner(userLower, uidOverride)
     if not userLower or userLower == "" then return false end
     local cleanLow = tostring(userLower):lower()
@@ -778,6 +788,7 @@ local function registerRichAccountIntoState(acc)
     end
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 for _, rAcc in ipairs(RichAccountsPool) do
     registerRichAccountIntoState(rAcc)
 end
@@ -873,6 +884,7 @@ local function loadWebImageAsync(imgUrl, targetImageObj, onLoaded)
     end)
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function applyCustomMediaToImage(mediaVal, imgObj, fallbackUri)
     if not imgObj or not imgObj.Parent then return end
     if not mediaVal or mediaVal == "" then
@@ -959,6 +971,7 @@ local function fetchPinterestBatch(searchQuery, startOffset, onComplete, tokenCh
     end)
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function countMapKeys(tbl)
     if type(tbl) ~= "table" then return 0 end
     local c = 0
@@ -1035,6 +1048,7 @@ local function ensureRealFollowersPopulated(targetLower, desiredCount)
     end
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function getFollowerCountForUser(userLower)
     if not userLower then return 0 end
     local cachedVal = S.socialGraph.knownCountCache[userLower]
@@ -1101,6 +1115,7 @@ local function animateFollowerRollout(userLower, fromVal, toVal)
     end)
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function getGlobalFollowerRankForUser(targetLower)
     if not targetLower or targetLower == "system" then return nil end
     local usersSet = {}
@@ -1157,6 +1172,7 @@ end
 -- =========================================================
 -- 💾 PERMANENT DISK STORAGE (200% PERSISTENT ACROSS REJOINS & ACCOUNTS)
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function saveGlobalProfilesDB()
     pcall(function()
         local exportProfiles = {}
@@ -1232,6 +1248,7 @@ local function saveProfilePrefs()
     saveGlobalProfilesDB()
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 pcall(function()
     if S.isF(S.GLOBAL_PROFILES_DB_FILE) then
         local rawDb = S.readF(S.GLOBAL_PROFILES_DB_FILE)
@@ -1365,6 +1382,7 @@ do
     end
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 do
     local myLow = lp.Name:lower()
     if isVerifiedOwner(myLow) then
@@ -1475,6 +1493,7 @@ local function broadcastMyProfileStyle()
     end)
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function applyFollowRelation(actorLower, targetLower, isFollowing)
     if not actorLower or not targetLower or actorLower == targetLower then return end
     S.socialGraph.following[actorLower] = S.socialGraph.following[actorLower] or {}
@@ -1522,6 +1541,7 @@ local function broadcastTargetFollowerOverride(targetUser, newCountVal)
     end)
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function modifyUserFollowersDelta(targetUser, deltaNum)
     if not isVerifiedOwner(lp.Name:lower(), lp.UserId) then return end
     local delta = math.floor(tonumber(deltaNum) or 0)
@@ -1571,6 +1591,7 @@ local function modifyUserFollowersDelta(targetUser, deltaNum)
     if S.refreshTagPermissions then S.refreshTagPermissions() end
     if S.updateBoostHeaderStat then S.updateBoostHeaderStat() end
 end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 S.modifyUserFollowersDelta = modifyUserFollowersDelta
 
 local UI = {}
@@ -1658,6 +1679,7 @@ end
 -- =========================================================
 -- ✨ APPLE / CYBER DUAL-ORBIT RADIAL ACTIVITY SPINNER
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function createLuxurySpinner(parentFrame, labelText, zBase)
     local holder = mk("Frame", parentFrame, {
         Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
@@ -1721,6 +1743,7 @@ end
 -- =========================================================
 -- 🎨 PALETTE & THEMES (+5% GLASSY FROST CALIBRATION)
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local Themes = {
     [1] = { Primary = rgb(0, 230, 195), PrimaryDark = rgb(0, 150, 130), Accent = rgb(140, 85, 255), ActiveTint = rgb(14, 34, 44) },
     [2] = { Primary = rgb(255, 65, 100), PrimaryDark = rgb(175, 30, 60), Accent = rgb(255, 150, 40), ActiveTint = rgb(44, 14, 24) },
@@ -1774,6 +1797,7 @@ local EmojiCategories = {
     { tab = "⚡", title = sc("SYMBOLS & WEATHER"), list = "☀️🌤️⛅🌥️☁️🌦️🌧️⛈️🌩️🌨️❄️☃️⛄🌬️💨💧💦☔☂️🌊🌫️🌪️🌈⭐🌟✨⚡☄️💥🔥🌙🪐🌍🌎🌏🌌⏰⏱️🧭🚀🛸🚁🛶⛵🚤🛥️🛳️⛴️🚢✈️🛩️🛫🛬🪂💺🛰️🚨🚓🚍🚘🚖🚡🚠🚟🚃🚋🚞🚝🚄🚅🚈🚂🚆🚇🚊🚉⬆️↗️➡️↘️⬇️↙️⬅️↖️↕️↔️↩️↪️⤴️⤵️🔃🔄🔙🔚🔛🔜🔝✅☑️✔️✖️❌❎➕➖➗➰➿〽️✳️✴️❇️‼️⁉️❓❔❕❗⭕💯🔱⚜️🔰♻️⚠️🚸⛔🚫🚳🚭🚯🚱🚷📵🔞☢️☣️" }
 }
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function crispText(element, overrideTransparency)
     pcall(function()
         local stroke = element:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", element)
@@ -1824,6 +1848,7 @@ pcall(function()
     end
 end)
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function saveGlobalMessageToDisk(userTag, cleanMsg, msgIdKey)
     for _, item in ipairs(_G.TXR_GlobalHistoryCache) do
         if item.key == msgIdKey then return end
@@ -1870,6 +1895,7 @@ UI.mainStroke = mk("UIStroke", UI.mainFrame, {
     Thickness = 1.45, Transparency = 0.18, Color = Colors.Primary,
     ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 })
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 UI.strokeGrad = mk("UIGradient", UI.mainStroke, { Color = ColorSequence.new({ csk(0, Colors.Primary), csk(0.5, Colors.Purple), csk(1, Colors.Primary) }) })
 UI.mainScale = mk("UIScale", UI.mainFrame)
 
@@ -1925,6 +1951,7 @@ end
 -- =========================================================
 -- 🎬 PRO MAX APPLE DYNAMIC ISLAND GLOBAL CREATOR BROADCAST ENGINE
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local BROADCAST_TAG_PREFIX = "[EMP_ANNOUNCE_" .. S.UPDATE_CAMPAIGN_ID .. ":"
 
 local BROADCAST_STYLES = {
@@ -2130,6 +2157,7 @@ end
 -- =========================================================
 -- 🛸 REOPEN ORB ENGINE + DYNAMIC ISLAND PREVIEW PILL
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 UI.openBtnContainer = mk("Frame", UI.gui, { Size = UDim2.fromOffset(86, 86), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.08, 0.5), BackgroundTransparency = 1, Visible = false, Active = true, ZIndex = 100 })
 UI.coreGlow = mk("ImageLabel", UI.openBtnContainer, { Size = UDim2.fromScale(1.8, 1.8), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Image = "rbxassetid://10470601783", ImageColor3 = Colors.Primary, ImageTransparency = 0.6, ZIndex = 98, Corner = UDim.new(1, 0) })
 UI.eventGlow = mk("ImageLabel", UI.openBtnContainer, { Size = UDim2.fromScale(1.2, 1.2), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Image = "rbxassetid://10470601783", ImageColor3 = Colors.Purple, ImageTransparency = 0.4, ZIndex = 98, Corner = UDim.new(1, 0) })
@@ -2181,6 +2209,7 @@ local function triggerOrbToast(senderDisp, previewStr)
     end)
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 UI.openBtn.MouseEnter:Connect(function() S.orbHovered = true end)
 UI.openBtn.MouseLeave:Connect(function() S.orbHovered = false end)
 
@@ -2235,6 +2264,7 @@ end
 -- =========================================================
 -- 🌟 HEADER BAR (ᴛxʀ // ʀᴇᴄʜᴀᴛ) + QUICK MENU DRAWER
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 UI.header = mk("Frame", UI.mainFrame, { Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1, Active = true, ZIndex = 10 })
 UI.dragPill = mk("Frame", UI.header, { Size = UDim2.fromOffset(40, 3), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), BackgroundColor3 = Colors.Primary, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 12, Corner = UDim.new(1, 0) })
 local headerLeftCluster = mk("Frame", UI.header, { Size = UDim2.new(0, 235, 1, 0), Position = UDim2.fromOffset(14, 2), BackgroundTransparency = 1, ZIndex = 11 })
@@ -2291,6 +2321,7 @@ local function applySearchFilter()
     end
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 UI.searchInput:GetPropertyChangedSignal("Text"):Connect(function()
     S.currentSearchQuery = UI.searchInput.Text
     applySearchFilter()
@@ -2345,6 +2376,7 @@ local function createDrawerOption(labelStr, orderIdx, onClick)
     return item
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local meBtn = createHeaderBtn(sc("ME"), function()
     toggleMoreDrawer(false)
     if S.openProfile then
@@ -2391,6 +2423,7 @@ createDrawerOption("🎨  CYCLE THEME", 1, function()
     playSFX("default")
 end)
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 UI.ghostDrawerBtn = createDrawerOption("👻  GHOST MODE: OFF", 2, function()
     if S.ghostDebounce then return end
     S.ghostDebounce = true; task.delay(0.4, function() S.ghostDebounce = false end)
@@ -2437,6 +2470,7 @@ UI.liveTagsDrawerBtn = createDrawerOption("🏷️  LIVE TAGS", 3, function()
         task.delay(0.2, function() if not S.isBadgeModalOpen then UI.badgeSelectorModal.Visible = false end end)
     end
 end)
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 UI.liveTagsDrawerBtn.Visible = false
 
 UI.addFollowersDrawerBtn = createDrawerOption("➕  ADD FOLLOWERS", 4, function()
@@ -2527,6 +2561,7 @@ S.refreshTagPermissions = function()
     UI.moreDrawer.Size = UDim2.fromOffset(176, 10 + (rowCount * 32))
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 createHeaderBtn("-", function()
     toggleMoreDrawer(false)
     if UI.actionMenu then UI.actionMenu.Visible = false end
@@ -2572,6 +2607,7 @@ mk("UIGradient", UI.tabActiveSlider, { Color = ColorSequence.new({ csk(0, rgb(25
 UI.tabSliderStroke = mk("UIStroke", UI.tabActiveSlider, { Thickness = 1.05, Color = Colors.PrimaryDark, Transparency = 0.40, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 
 UI.serverBtn   = mk("TextButton", tabShell, { Size = UDim2.new(0.20, 0, 1, 0), Position = UDim2.new(0.00, 0, 0, 0), BackgroundTransparency = 1, Text = sc("SERVER"), TextColor3 = Colors.Primary, Font = Enum.Font.GothamBlack, TextSize = 9.2, AutoButtonColor = false, ZIndex = 10 })
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 UI.globalBtn   = mk("TextButton", tabShell, { Size = UDim2.new(0.20, 0, 1, 0), Position = UDim2.new(0.20, 0, 0, 0), BackgroundTransparency = 1, Text = sc("GLOBAL"), TextColor3 = Colors.SubText, Font = Enum.Font.GothamBold, TextSize = 9.2, AutoButtonColor = false, ZIndex = 10 })
 UI.dmTabBtn    = mk("TextButton", tabShell, { Size = UDim2.new(0.20, 0, 1, 0), Position = UDim2.new(0.40, 0, 0, 0), BackgroundTransparency = 1, Text = sc("DMS"), TextColor3 = Colors.SubText, Font = Enum.Font.GothamBold, TextSize = 9.2, AutoButtonColor = false, ZIndex = 10 })
 UI.rankTabBtn  = mk("TextButton", tabShell, { Size = UDim2.new(0.20, 0, 1, 0), Position = UDim2.new(0.60, 0, 0, 0), BackgroundTransparency = 1, Text = "🏆 " .. sc("RANK"), TextColor3 = Colors.SubText, Font = Enum.Font.GothamBold, TextSize = 9.0, AutoButtonColor = false, ZIndex = 10 })
@@ -2619,6 +2655,7 @@ UI.dmHeaderBar = mk("Frame", UI.mainFrame, {
     BackgroundColor3 = rgb(24, 16, 40), BackgroundTransparency = 0.13, Visible = false, ZIndex = 18,
     Corner = UDim.new(0, 9), Stroke = { Color = Colors.Purple, Thickness = 1, Transparency = 0.35 }
 })
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 UI.dmHeaderLabel = mk("TextLabel", UI.dmHeaderBar, { Size = UDim2.new(1, -78, 1, 0), Position = UDim2.fromOffset(10, 0), BackgroundTransparency = 1, RichText = true, Text = "🔐 <b>" .. sc("ENCRYPTED PRIVATE DMS") .. "</b>", TextColor3 = Colors.Text, Font = Enum.Font.GothamMedium, TextSize = 9.8, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 19 })
 UI.dmClearTargetBtn = mk("TextButton", UI.dmHeaderBar, { Size = UDim2.fromOffset(58, 20), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), BackgroundColor3 = rgb(40, 22, 58), Text = sc("CLEAR"), TextColor3 = Colors.Danger, Font = Enum.Font.GothamBlack, TextSize = 8.8, Visible = false, ZIndex = 20, Corner = UDim.new(1, 0) })
 
@@ -2666,6 +2703,7 @@ UI.dmClearTargetBtn.MouseButton1Click:Connect(function()
     updateDmHeaderLayout()
 end)
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function scrollToFeedBottom()
     if not UI.messageFeed or S.chatMode == "rank" or S.chatMode == "extra" then return end
     local function jumpNow()
@@ -2735,6 +2773,7 @@ local function switchChatTab(modeStr)
 
     filterFeedMode()
 end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 S.switchChatTab = switchChatTab
 
 UI.serverBtn.MouseButton1Click:Connect(function() switchChatTab("server") end)
@@ -2785,6 +2824,7 @@ local function buildLiveBadgeElement(parentContainer, bData, zBase, customTextSi
     return badgeHost
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 S.rebuildBadgeModalItems = function()
     pcall(function()
         for _, ch in ipairs(bsScroll:GetChildren()) do
@@ -2859,6 +2899,7 @@ S.rebuildBadgeModalItems = function()
     end)
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 S.refreshTagPermissions()
 
 -- =========================================================
@@ -3312,6 +3353,7 @@ end
 -- =========================================================
 -- 🔇 OWNER-ONLY GLOBAL MUTE / UNMUTE CONTROL ENGINE
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function setGlobalMuteState(targetUsername, muteBool, broadcastToNet)
     if not targetUsername or targetUsername == "" then return end
     local tLow = targetUsername:lower()
@@ -3507,6 +3549,7 @@ end
 -- =========================================================
 -- ➕ OWNER-ONLY ADVANCED FOLLOWERS ENGINE (WITH ROLLOUT FX)
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 do
     UI.followerBoostModal = mk("Frame", UI.mainFrame, {
         Size = UDim2.fromOffset(304, 292), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
@@ -3718,6 +3761,7 @@ end
 -- =========================================================
 -- 🏆 DEDICATED FULL-CANVAS FOLLOWERS RANKING ARENA TAB
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 do
     UI.rankingArenaView = mk("Frame", UI.mainFrame, {
         Size = UDim2.new(1, -24, 1, -98), Position = UDim2.new(0, 12, 0, 90),
@@ -4180,6 +4224,7 @@ end
 -- =========================================================
 -- 🪪 PREMIUM EXECUTIVE PROFILE MODAL + DIRECT OWNER +FOL / -FOL BAR
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 do
     local defaultPal = ProfilePalettes[S.myProfileColorIdx] or ProfilePalettes[1]
 
@@ -5335,6 +5380,7 @@ end
 -- =========================================================
 -- 🗑️ GLOBAL DELETE & REACTION SYNC ENGINE (CROSS-ACCOUNT PERSISTENT)
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 S.deletedMsgIds = S.deletedMsgIds or {}
 S.deletedMsgSigs = S.deletedMsgSigs or {}
 S.cardWrapperById = S.cardWrapperById or {}
@@ -5388,6 +5434,7 @@ local function purgeMessageFromDiskCache(targetId, targetSig)
     end
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function applyGlobalMessageDelete(targetId, targetSig, broadcastToNet)
     if targetId and targetId ~= "" then S.deletedMsgIds[targetId] = true end
     if targetSig and targetSig ~= "" then S.deletedMsgSigs[targetSig] = true end
@@ -5457,6 +5504,7 @@ local function updateLiveCounter(username, dispName, packetJobId)
     UI.liveText.Text = string.format("%d %s", math.max(1, count), sc("ACTIVE"))
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function addJoinNotice(dispName, scopeType, customText)
     local targetScope = scopeType or "server"
     if targetScope ~= "server" then return end
@@ -5507,6 +5555,7 @@ local function broadcastReactionPacket(msgId, emojiStr, isRemoving)
     end)
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function addMessageToFeed(rawUserName, msg, privateUserTarget, isPrivateSender, msgJobId, scopeType, customTimeStr, explicitMsgId)
     local effectiveScope = privateUserTarget and "dm" or (scopeType or "global")
     local effectiveJob = tostring(msgJobId or game.JobId)
@@ -6115,6 +6164,7 @@ end
 -- =========================================================
 -- ✨ TYPING PILL & AUTOCOMPLETE BAR
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 UI.liveTypingPill = mk("Frame", UI.mainFrame, { AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 22), Position = UDim2.new(0, 14, 1, -82), BackgroundColor3 = rgb(11, 16, 26), BackgroundTransparency = 0.16, Visible = false, ZIndex = 24, Corner = UDim.new(1, 0), Stroke = { Color = Colors.PrimaryDark, Thickness = 1, Transparency = 0.45 } })
 mk("UIPadding", UI.liveTypingPill, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
 mk("UIListLayout", UI.liveTypingPill, { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6) })
@@ -6224,6 +6274,7 @@ end
 -- =========================================================
 -- ↩️ REPLY DOCK & INPUT BAR (WITH MUTE LOCK GUARD)
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 UI.replyBanner = mk("Frame", UI.mainFrame, { Size = UDim2.new(1, -28, 0, 30), Position = UDim2.new(0, 14, 1, -88), BackgroundColor3 = rgb(12, 17, 28), BackgroundTransparency = 0.10, Visible = false, ZIndex = 20, Corner = UDim.new(0, 10), Stroke = { Color = Colors.Primary, Thickness = 1.1, Transparency = 0.35 } })
 local rbScale = mk("UIScale", UI.replyBanner)
 mk("Frame", UI.replyBanner, { Size = UDim2.new(0, 3, 1, -10), Position = UDim2.new(0, 6, 0, 5), BorderSizePixel = 0, BackgroundColor3 = Colors.Primary, ZIndex = 21, Corner = UDim.new(1, 0) })
@@ -6269,6 +6320,7 @@ UI.inputDiamondCore = mk("Frame", inputLeadOrb, { Size = UDim2.fromOffset(8, 8),
 
 local dmBadge = mk("TextButton", inputContainer, { Size = UDim2.new(0, 0, 1, -14), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 42, 0.5, 0), BackgroundColor3 = rgb(45, 20, 65), TextColor3 = Colors.Purple, Font = Enum.Font.GothamBlack, TextSize = 9.5, Visible = false, ZIndex = 14, Corner = UDim.new(1, 0) })
 UI.chatInput = mk("TextBox", inputContainer, { Text = "", Size = UDim2.new(1, -162, 1, 0), Position = UDim2.new(0, 44, 0, 0), BackgroundTransparency = 1, PlaceholderText = sc("Message... (try @ai or !p user)"), PlaceholderColor3 = Colors.SubText, TextColor3 = Colors.Text, Font = Enum.Font.GothamMedium, TextSize = 11.5, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 13 })
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 crispText(UI.chatInput, 0.38)
 
 local function isLocalPlayerMuted()
@@ -6314,6 +6366,7 @@ local function broadcastTypingSignal()
 end
 
 local function sanitizeChatInput() if UI.chatInput.Text == "TextBox" then UI.chatInput.Text = "" end end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 UI.chatInput:GetPropertyChangedSignal("Text"):Connect(function()
     if isLocalPlayerMuted() then
         UI.chatInput.Text = ""
@@ -6359,6 +6412,7 @@ S.updateInputBar = function()
 end
 dmBadge.MouseButton1Click:Connect(function() S.privateTarget = nil; S.updateInputBar() end)
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 UI.memeBtn = mk("TextButton", inputContainer, { Size = UDim2.fromOffset(36, 28), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -80, 0.5, 0), BackgroundColor3 = Colors.Background, BackgroundTransparency = 0.30, Text = sc("GIF"), Font = Enum.Font.GothamBlack, TextColor3 = Colors.Primary, TextSize = 9.8, AutoButtonColor = false, ZIndex = 14, Corner = UDim.new(1, 0), Stroke = { Color = Colors.SurfaceHover, Thickness = 1 } })
 crispText(UI.memeBtn, 0.4); applySpringHover(UI.memeBtn)
 
@@ -6795,6 +6849,7 @@ end
 -- =========================================================
 -- 🚀 DRAG ENGINE
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function makeDraggable(frame, handlesList, ghostAura, isOrb)
     local dragging, activeDragInput, dragStart, startPos, dragLoop = false, nil, nil, nil, nil
     local targetPos, velocity, lastInputPos = frame.Position, Vector2.new(0, 0), Vector2.new(0, 0)
@@ -6863,6 +6918,7 @@ local function makeDraggable(frame, handlesList, ghostAura, isOrb)
     end)
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 makeDraggable(UI.mainFrame, {UI.header, UI.mainFrame, UI.channelFrame}, UI.aura, false)
 makeDraggable(UI.openBtnContainer, {UI.openBtn}, nil, true)
 
@@ -6912,6 +6968,7 @@ end)
 -- =========================================================
 -- ⚡ 60 FPS RENDER LOOP (ULTRA-SMOOTH & MEMORY SAFE)
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 task.spawn(function()
     local t, sonarTimer, sparkTimer, currentSpeedMod, currentRadiusMod = 0, 0, 0, 1, 1
     _G.TXR_ChatConnection = Svc.Run.RenderStepped:Connect(function(dt)
@@ -7170,6 +7227,7 @@ end)
 -- =========================================================
 -- 🤖 MULTI-ENDPOINT LIVE INTERNET AI ENGINE
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function handleSmartAIQuery(rawQuery)
     local cleanPrompt = rawQuery:gsub("^[@/]ai%s*", ""):gsub("^%s+", ""):gsub("%s+$", "")
     local lowQ = cleanPrompt:lower()
@@ -7288,6 +7346,7 @@ end
 -- =========================================================
 -- 🤖 TXR MULTI-AGENT AI HUB (7 specialised agents on top of the original @ai engine)
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 pcall(function()
     local AGENTS = {
         ai   = { name = "AI",    tag = "General Assistant",   icon = "🤖", sys = "You are TXR ReChat AI, a smart, friendly gaming & chat assistant inside Roblox. Reply in the same language as the user (Hinglish or English), max 2-3 short sentences, no markdown." },
@@ -7338,6 +7397,7 @@ pcall(function()
         end
         return nil
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function askLLM(sys, userText, history)
         if not S.req then return nil end
         local seed = tostring(math.random(100000, 9999999))
@@ -7395,6 +7455,7 @@ pcall(function()
     end
 
     -- safe recursive-descent calculator (no loadstring)
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function safeCalc(expr)
         local s = expr:gsub("×", "*"):gsub("÷", "/"):gsub(",", ""):gsub("%s+", "")
         s = s:lower()
@@ -7467,6 +7528,7 @@ pcall(function()
         return v
     end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function fmtNum(v)
         if v ~= v or v == math.huge or v == -math.huge then return nil end
         if math.abs(v - math.floor(v + 0.5)) < 1e-9 and math.abs(v) < 1e15 then return tostring(math.floor(v + 0.5)) end
@@ -7550,6 +7612,7 @@ pcall(function()
         return nil
     end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function listAgents(scope, localOnly, askerName)
         local lines = { "Your AI team — type any handle followed by your request:" }
         table.insert(lines, "@ai General • @nova Code • @sage Math/Study • @lingo Translate • @muse Creative • @atlas Research • @pulse Tools (ping, fps, roll, flip, time, pick, 8ball, pass, rps).")
@@ -7652,6 +7715,7 @@ pcall(function()
             end
         end)
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     S.__aiHandle = handle
 
     handleSmartAIQuery = function(rawQuery)
@@ -7713,6 +7777,7 @@ pcall(function()
         end
     end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     function EG.shouldDrop(m)
         if type(m) ~= "table" then return false end
         local now = os.clock()
@@ -7769,6 +7834,7 @@ pcall(function()
     end
 end)
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 S.sendMessageFunc = function(overrideText)
     if isLocalPlayerMuted() then
         UI.chatInput.Text = ""
@@ -7897,6 +7963,7 @@ S.sendMessageFunc = function(overrideText)
     end)
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 UI.sendBtn.MouseButton1Click:Connect(function() S.sendMessageFunc() end)
 UI.chatInput.FocusLost:Connect(function(enterPressed) if enterPressed then S.sendMessageFunc() end end)
 
@@ -7946,6 +8013,7 @@ for _, item in ipairs(_G.TXR_GlobalHistoryCache) do
         end
     end
 end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 scrollToFeedBottom()
 
 local function verifySenderOwnership(actorLow, claimedUidStr)
@@ -8002,6 +8070,7 @@ end
 -- =========================================================
 -- 🏷️ TXR TAG ENGINE V3 + PFP OCCLUSION GUARD + MULTI-FRAME/GLOW WARDROBE WITH LIVE PREVIEW
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 do
 local function TXR_TagEngineInit()
     local myLowName = lp.Name:lower()
@@ -10928,6 +10997,7 @@ end
 -- =========================================================
 
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 task.spawn(function()
     while _G.TXR_IsPolling and (_G.TXR_ChatInstanceID == currentExecutionID) and UI.gui and UI.gui.Parent do
         if S.req then
@@ -11220,13 +11290,14 @@ end)
 -- =========================================================
 -- ⚡ TXR BOOT-FAST ENGINE (instant join notice + instant professional welcome, no late duplicates)
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 do
     S.__txBootShown = true
     pcall(function()
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V32 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V33 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -11290,6 +11361,7 @@ end)
 -- =========================================================
 -- 💬 WHATSAPP / DISCORD STYLE DM INBOX + 1-ON-1 ROOM + BLOCK ENGINE
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 do
     local myLow = lp.Name:lower()
     local DM_STORE_FILE = "TXR_WhatsApp_DMs_V1_" .. tostring(lp.UserId) .. ".json"
@@ -12337,6 +12409,7 @@ end
 --   4. Feed Trim Engine      : old cards are recycled so many chatters never cause lag
 --   5. Send Guard            : accidental double POST of the same chat line
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 pcall(function()
     local G = { localN = {}, localT = {}, dropT = {} }
     S.CardGuard = G
@@ -12382,6 +12455,7 @@ pcall(function()
 
     -- 2) Card guard + wrapper -------------------------------------------------
     local myLowName = lp.Name:lower()
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local localPrefix = lp.Name .. "::" .. lp.DisplayName .. "_"
 
     addMessageToFeed = function(rawUserName, msg, privateUserTarget, isPrivateSender, msgJobId, scopeType, customTimeStr, explicitMsgId)
@@ -12441,6 +12515,7 @@ pcall(function()
     end
 
     -- 4) Feed trim engine -----------------------------------------------------
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     task.spawn(function()
         while _G.TXR_IsPolling and (_G.TXR_ChatInstanceID == currentExecutionID) and UI.gui and UI.gui.Parent do
             task.wait(4)
@@ -12498,6 +12573,7 @@ end)
 -- 180/352/420 px one, and every web/banner image is fetched at high resolution, so on
 -- sharp phone / PC screens nothing is upscaled or blurry. Layout & effects are untouched.
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 pcall(function()
     local THUMB_UP = { [48] = 180, [50] = 180, [60] = 180, [75] = 180, [100] = 352, [110] = 352, [150] = 420 }
 
@@ -12547,6 +12623,7 @@ pcall(function()
         u = (u:gsub("([?&]q=)%d+", "%1" .. 95))
         return u
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     loadWebImageAsync = function(imgUrl, targetImageObj, onLoaded)
         return origLoadWebImageAsync(hiRes(imgUrl), targetImageObj, onLoaded)
     end
@@ -12592,6 +12669,7 @@ pcall(function()
 
     -- ---- Roblox decal verification (batched) ----
     local queue, queued, running = {}, {}, false
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function runBatch()
         if running then return end
         running = true
@@ -12637,6 +12715,7 @@ pcall(function()
         end)
     end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     S.__memeAssetCheck = function(mData, card)
         if not S.req then return end
         local id = tostring(mData.assetId)
@@ -12757,6 +12836,7 @@ end)
 -- notices inside the group, offline catch-up (history replay + local store), live presence
 -- search limited to players who are running this script in the same server.
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 pcall(function()
     local GC = {}
     S.GC = GC
@@ -12803,6 +12883,7 @@ pcall(function()
     -- ---------------------------------------------------------
     -- small helpers
     -- ---------------------------------------------------------
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function cnt(t) local n = 0 for _ in pairs(t or {}) do n = n + 1 end return n end
     local function newId(prefix) return prefix .. me:sub(1, 5) .. tostring(os.time() % 100000) .. tostring(math.random(1000, 9999)) end
     local function fmtTime(t) return os.date("%H:%M", t or os.time()) end
@@ -12851,6 +12932,7 @@ pcall(function()
         return v
     end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function press(btn)
         local sc2 = mk("UIScale", btn)
         btn.MouseButton1Down:Connect(function() Svc.Tween:Create(sc2, TweenInfo.new(0.08, Enum.EasingStyle.Quad), { Scale = 0.95 }):Play() end)
@@ -12904,6 +12986,7 @@ pcall(function()
     end
 
     -- ======================= LIST VIEW =======================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local vList = newView("list")
     local listHeader, listTitle, listSub = mkHeader(vList, "Group Chats", "", function() GC.close() end)
     local newBtn = mkBtn(listHeader, { Size = UDim2.fromOffset(32, 32), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), BackgroundColor3 = Colors.Primary, TextColor3 = Colors.TextDark, ZIndex = 7, Corner = UDim.new(1, 0), TextSize = 20, Font = Enum.Font.GothamBlack }, "+", function() GC.openPicker("create") end)
@@ -12951,6 +13034,7 @@ pcall(function()
     -- ---------------------------------------------------------
     -- toast notifications (slide-in banner, optional Accept / Decline)
     -- ---------------------------------------------------------
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local toast
     local function clearToast()
         if toast and toast.Parent then
@@ -13000,6 +13084,7 @@ pcall(function()
         Font = Enum.Font.GothamBlack, TextSize = 8.8, AutoButtonColor = false, ZIndex = 20,
         Corner = UDim.new(1, 0), Stroke = { Color = Colors.Purple, Thickness = 0.9, Transparency = 0.3 }
     })
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     applySpringHover(entryBtn)
     crispText(entryBtn, 0.35)
     entryBtn.MouseButton1Click:Connect(function() pcall(function() if GC.open then GC.close() else GC.openUI() end end) end)
@@ -13098,6 +13183,7 @@ pcall(function()
     end
 
     -- chat bubbles
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function buildBubble(g, m)
         if m.s then
             local pill = mk("Frame", chatScroll, { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, LayoutOrder = (m.n or 0), ZIndex = 3 })
@@ -13148,6 +13234,7 @@ pcall(function()
         mkAvatar(chatAvatarHost, g.name, 34, g.id, UDim2.new(), Vector2.new(0, 0))
     end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     function GC.renderChat(gid)
         local g = GC.groups[gid]
         if not g then return end
@@ -13208,6 +13295,7 @@ pcall(function()
         return list
     end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function updatePickBar()
         local n = cnt(picked)
         pickCount.Text = n .. " selected"
@@ -13275,6 +13363,7 @@ pcall(function()
         end)
     end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     function GC.confirmPicker()
         local list = {}
         for low, v in pairs(picked) do table.insert(list, { u = low, d = v.d }) end
@@ -13365,6 +13454,7 @@ pcall(function()
     -- ---------------------------------------------------------
     -- open / close
     -- ---------------------------------------------------------
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     function GC.openUI()
         if GC.open then return end
         GC.open = true
@@ -13412,6 +13502,7 @@ pcall(function()
         refreshBadge()
         return viewing
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function sys(g, text, t, live) return pushMsg(g, { s = true, x = text, t = t }, live) end
 
     local function ensureGroup(gid, name, owner)
@@ -13556,6 +13647,7 @@ pcall(function()
         save()
     end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     function GC.onPacket(msgStr, rawUserField, isReplay)
         local body = msgStr:sub(8)
         local ok, ev = pcall(function() return Svc.Http:JSONDecode(body) end)
@@ -13612,6 +13704,7 @@ pcall(function()
         end)
     end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     function GC.respond(gid, accept)
         local g = GC.groups[gid]
         if not g or not g.pending[me] then return end
@@ -13679,6 +13772,7 @@ pcall(function()
         GC.heartbeat()
     end)
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     task.spawn(function()
         while _G.TXR_IsPolling and UI.gui and UI.gui.Parent do
             task.wait(30)
@@ -13724,6 +13818,7 @@ pcall(function()
 
     -- 1) scoped typing: the typing packet now says WHERE the user is typing ------------
     local prevReqT = S.req
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     if prevReqT then
         S.req = function(opts, ...)
             if type(opts) == "table" and opts.Method == "POST" and type(opts.Url) == "string"
@@ -13785,6 +13880,7 @@ pcall(function()
     end)
 
     -- 2) AI replies are shared with everybody in the same chat -----------------------
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function newId() return "ai" .. me:sub(1, 4) .. tostring(os.time() % 100000) .. tostring(math.random(1000, 9999)) end
     S.__aiOut = function(text, scope)
         local localScope = scope
@@ -13857,6 +13953,7 @@ pcall(function()
     end
 
     -- 3) Smart Clear: keep each chat short, remove the oldest cards gently -----------
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local CAP = { global = 15, server = 15, dm = 15 }
     S.__smartCap = CAP
     task.spawn(function()
@@ -13922,6 +14019,7 @@ pcall(function()
     end)
 end)
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 pcall(function()
     local me = lp.Name:lower()
     local startClock = os.clock()
@@ -13991,6 +14089,7 @@ pcall(function()
     end)
 
     -- 2) Reactions that both players see (canonical author+text key instead of per-client ids)
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     S.__canonByKey = {}
     local canonCount = 0
     local prevAddR = addMessageToFeed
@@ -14047,6 +14146,7 @@ pcall(function()
         return bestKey and S.cardReactionHooks[bestKey] or nil
     end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local prevHookR = checkAndTriggerDynamicIslandPacket
     checkAndTriggerDynamicIslandPacket = function(msgStr, rawUserField, isReplay)
         if type(msgStr) == "string" then
@@ -14093,6 +14193,7 @@ end)
 -- =========================================================
 -- 🎯 TXR V11 ENGINES: Avatar-Frame Aligner (rank rows / podium / lists), Smart Action Menu (auto width)
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 pcall(function()
     local function alignFrameRoot(root)
         pcall(function()
@@ -14151,6 +14252,7 @@ pcall(function()
     end)
 
     -- Smart action menu: the capsule always fits its buttons (owner has more buttons than a normal user)
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local am = UI.actionMenu
     if am then
         am.AutomaticSize = Enum.AutomaticSize.X
@@ -14201,6 +14303,7 @@ pcall(function()
         if not r then r = {}; e[emoji] = r end
         r[low] = on and (disp or low) or nil
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function reactorList(canon, emoji)
         local out = {}
         local r = canon and S.__reactors[canon] and S.__reactors[canon][emoji]
@@ -14249,6 +14352,7 @@ pcall(function()
     end
 
     -- ---------- "Reacted by" panel ----------
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function closeWho()
         local p = S.__whoPanel
         S.__whoPanel = nil
@@ -14309,6 +14413,7 @@ pcall(function()
             task.delay(4.5, function() if S.__whoPanel == panel then closeWho() end end)
         end)
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     Svc.UIS.InputBegan:Connect(function(input)
         local p = S.__whoPanel
         if not p or not p.Parent then return end
@@ -14362,6 +14467,7 @@ pcall(function()
     end
 
     -- ---------- strip: max 3 pills + "+N" chip, smooth drag to see the rest ----------
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function pillsOf(cont)
         local out = {}
         for _, c in ipairs(cont:GetChildren()) do
@@ -14457,6 +14563,7 @@ pcall(function()
             applyStrip(cont)
         end)
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local dragState
     Svc.UIS.InputBegan:Connect(function(input)
         if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
@@ -14502,6 +14609,7 @@ pcall(function()
     end)
 
     -- ---------- hook every reaction pill (style + long press + bookkeeping) ----------
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local orderCounter = 0
     local function hookBtn(btn)
         if btn:GetAttribute("TXRHooked") then return end
@@ -14558,6 +14666,7 @@ pcall(function()
             if btn.Parent then task.delay(0.05, reflow, btn.Parent) end
         end)
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     UI.gui.DescendantAdded:Connect(function(inst)
         if inst:IsA("TextButton") and inst.Name:sub(1, 6) == "React_" then task.defer(hookBtn, inst) end
     end)
@@ -14607,6 +14716,7 @@ pcall(function()
     end
 
     -- remote reactions: remember WHO reacted; keep the pill alive while others still hold it
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function findCardByCanon(cid)
         local au, tx = cid:match("^c~(.-)~(.*)$")
         if not au then return nil end
@@ -14658,6 +14768,7 @@ pcall(function()
     end
 
     -- ---------- premium header title ----------
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     pcall(function()
         local t = UI.headerTitle
         if not t then return end
@@ -14704,6 +14815,7 @@ pcall(function()
         end)
     end
     -- ---------- glass look for the reaction picker + self menu ----------
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function glass(inst)
         pcall(function()
             if not inst:IsA("Frame") then return end
@@ -14764,6 +14876,7 @@ end)
 -- =========================================================
 -- 🖼️ TXR V14 ENGINE: Media Fit — meme / GIF box always matches the picture's real size
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 pcall(function()
     local function fitImg(img)
         local ok = pcall(function()
@@ -14816,6 +14929,7 @@ pcall(function()
             end
         end)
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     UI.gui.DescendantAdded:Connect(function(inst) if inst:IsA("ImageLabel") then task.defer(consider, inst) end end)
     for _, d in ipairs(UI.gui:GetDescendants()) do if d:IsA("ImageLabel") then consider(d) end end
 end)
@@ -14870,6 +14984,7 @@ pcall(function()
         end)
     end
     -- ---- network governor: never more than 4 music requests in flight, hung ones are abandoned, old script copies stop ----
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local genv = (getgenv and getgenv()) or _G
     local GEN = tostring(tick()) .. tostring(math.random(1000, 9999))
     pcall(function() genv.TXR_MUSIC_GEN = GEN end)
@@ -14918,6 +15033,7 @@ pcall(function()
         if r2 and okBody(r2.Body, r2.StatusCode or r2.Status) then return r2.Body end
         return nil
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function jsonOk(b) return b:match("^%s*[%{%[]") ~= nil end
     local NETC = FOLDER .. "/net_cache_v1.json"
     local disk, diskDirty = {}, false
@@ -14968,6 +15084,7 @@ pcall(function()
         end
         return nil
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36"
     local function hdr(res, name)
         if res and type(res.Headers) == "table" then
@@ -15025,6 +15142,7 @@ pcall(function()
         end
         return get(url, 60)
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     M.diag = {}
     local function enc(s) return Svc.Http:UrlEncode(s) end
     local function clean(s) return (tostring(s or ""):gsub("[|\r\n]", " ")) end
@@ -15075,6 +15193,7 @@ pcall(function()
         end
         return out
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function searchAll(q, cb)
         local res, done = { {}, {}, {} }, 0
         local fns = { sDeezer, sAudius, sJamendo }
@@ -15127,6 +15246,7 @@ pcall(function()
         end
         return nil
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local DLIDX = FOLDER .. "/dl_index_v1.json"
     local dlIndex, dlDirty = {}, false
     pcall(function()
@@ -15172,6 +15292,7 @@ pcall(function()
         c.url = base .. fileFor(e):match("([^/]+)$")
         return c
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local ui = {}
     if not (S.getCustomAsset and S.writeF and S.isF) then
         task.defer(function() pcall(function() warn("[TXR Music] This executor has no writefile/getcustomasset - only Roblox audio IDs will play.") end) end)
@@ -15323,6 +15444,7 @@ pcall(function()
             afterStart()
         end)
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     function M.setQueue(list, idx)
         M.queue = list
         M.idx = idx
@@ -15370,6 +15492,7 @@ pcall(function()
     end)
 
     -- ===== WATCHDOG ENGINE: fixes "music stops after a few minutes", frozen audio, dead network, file clutter =====
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     M.wd = { lastPos = -1, still = 0, fixes = 0, lastFix = 0 }
     local function recoverSound(why)
         local cur = M.cur
@@ -15426,6 +15549,7 @@ pcall(function()
         end
     end)
     -- keep the folder small & remove half-files (Delta/Roblox slow down when hundreds of custom assets pile up)
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function trimFiles()
         local lf = listfiles
         local df = delfile
@@ -15475,6 +15599,7 @@ pcall(function()
             end
         end
     end)
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     Svc.Players.PlayerAdded:Connect(function() M.syncAt = tick() + 7 end)
 
     -- ---------------- UI ----------------
@@ -15522,6 +15647,7 @@ pcall(function()
     local function cbtn(x, text, size)
         return mk("TextButton", bar, { Size = UDim2.fromOffset(size or 28, size or 28), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0, x, 0, 8), BackgroundTransparency = 1, Text = text, TextSize = 15, Font = Enum.Font.GothamBold, TextColor3 = rgb(255, 255, 255), AutoButtonColor = false, ZIndex = 283 })
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local cx = 270
     local bShuf, bPrev = cbtn(cx - 82, "🔀"), cbtn(cx - 44, "⏮️")
     local bPlay = mk("TextButton", bar, { Size = UDim2.fromOffset(34, 34), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0, cx, 0, 5), BackgroundColor3 = rgb(255, 255, 255), Text = "▶️", TextSize = 15, Font = Enum.Font.GothamBold, TextColor3 = rgb(0, 0, 0), AutoButtonColor = false, ZIndex = 283, Corner = UDim.new(1, 0) })
@@ -15572,6 +15698,7 @@ pcall(function()
     end)
 
     -- ---------------- list rendering ----------------
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function clearList() for _, c in ipairs(list:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end end
     local function note(text)
         clearList()
@@ -15637,6 +15764,7 @@ pcall(function()
     -- =====================================================================
     -- 📚 ROBLOX ID LIBRARY (live from robloxden.com) + MY IDS (your own custom IDs)
     -- =====================================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local MS = game:GetService("MarketplaceService")
     local LIBFILE = FOLDER .. "/lib_index_v1.json"
     local MYFILE = FOLDER .. "/my_ids_" .. tostring(lp.UserId) .. ".json"
@@ -15693,6 +15821,7 @@ pcall(function()
         end
         return out
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function mergeEntries(es)
         for _, e in ipairs(es) do
             if not LIB.ids[e.id] then LIB.ids[e.id] = true; table.insert(LIB.list, e) end
@@ -15739,6 +15868,7 @@ pcall(function()
         end)
     end
     -- authoritative names from Roblox itself (throttled)
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local infoQ, infoBusy = {}, 0
     local function pumpInfo()
         while infoBusy < 3 and #infoQ > 0 do
@@ -15788,6 +15918,7 @@ pcall(function()
         end)
         return row
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function addMy(id, name)
         for _, e in ipairs(M.myids) do if e.id == id then return end end
         table.insert(M.myids, 1, { id = id, n = (name ~= "" and name) or nil, a = "My ID" })
@@ -15870,6 +16001,7 @@ pcall(function()
             end)
         end
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function myAddFromBox(text)
         text = (text or ""):gsub("^%s+", ""):gsub("%s+$", "")
         local id = text:match("(%d%d%d%d%d+)")
@@ -15915,6 +16047,7 @@ pcall(function()
     local INDIAN_Q = { { "Bollywood Hits", "bollywood hits" }, { "Punjabi", "punjabi songs" }, { "Hindi Rap", "hindi rap" }, { "Lofi Hindi", "hindi lofi" }, { "90s Bollywood", "90s bollywood" }, { "Romantic Hindi", "hindi romantic songs" } }
     local INTL = { "The Weeknd", "Drake", "Eminem", "Ed Sheeran", "Taylor Swift", "Post Malone", "Dua Lipa", "Justin Bieber", "Billie Eilish", "Travis Scott", "Kendrick Lamar", "Coldplay", "Imagine Dragons", "Bruno Mars", "Ariana Grande", "Linkin Park", "Juice WRLD", "XXXTentacion", "Alan Walker", "Marshmello", "Rihanna", "Kanye West", "Lil Nas X", "Sia" }
     -- ===== built-in catalog: lists show instantly (no network); the song is resolved only when you tap it =====
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local CAT_RAW = {
         ["Arijit Singh"] = "Tum Hi Ho;Channa Mereya;Kesariya;Apna Bana Le;Raabta;Phir Bhi Tumko Chahunga;Ae Dil Hai Mushkil;Agar Tum Saath Ho;Muskurane Ki Wajah;Hamari Adhuri Kahani;Soch Na Sake;Gerua;Tera Yaar Hoon Main;Humdard;Kalank Title Track",
         ["Badshah"] = "DJ Waley Babu;Genda Phool;Paagal;Mercy;Kar Gayi Chull;Saturday Saturday;Abhi Toh Party Shuru Hui Hai;Tareefan;Baawla;Jugnu;Garmi;Pani Pani;Players;Wakhra Swag;Cheez Badi",
@@ -15977,6 +16110,7 @@ pcall(function()
         ["Lil Nas X"] = "Old Town Road;Montero Call Me By Your Name;Industry Baby;Sun Goes Down;That's What I Want;Thats A Fact;Panini;Rodeo;Holiday;Scoop;Dolla Sign Slime;Star Walkin;Late To Da Party;Late To Da Party;J Christ",
         ["Sia"] = "Chandelier;Cheap Thrills;Unstoppable;Elastic Heart;The Greatest;Titanium;Snowman;Bird Set Free;Alive;Big Girls Cry;Move Your Body;Reaper;Never Give Up;Cheap Thrills Remix;Eye Of The Needle",
     }
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function catStubs(name)
         local raw = CAT_RAW[name]
         if not raw then return nil end
@@ -16042,6 +16176,7 @@ pcall(function()
             end
         end)
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function chipGroup(title, names, order, byArtist, queries)
         mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, LayoutOrder = order, Text = title, TextColor3 = GREEN, Font = Enum.Font.GothamBlack, TextSize = 9.5, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 282 })
         local fr = mk("Frame", list, { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order + 1, ZIndex = 282 })
@@ -16121,6 +16256,7 @@ pcall(function()
             dlRefreshLabel()
         end)
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function allStubs(names)
         local out = {}
         for _, n in ipairs(names) do for _, t in ipairs(catStubs(n) or {}) do table.insert(out, t) end end
@@ -16231,6 +16367,7 @@ pcall(function()
         end, rgb(60, 60, 120))
         M.dl.lbl = mk("TextLabel", list, { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, LayoutOrder = 7, Text = dlText(), TextColor3 = rgb(150, 190, 160), Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 282 })
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     task.delay(25, function()
         if not canUse() then return end
         local warm = {}
@@ -16276,6 +16413,7 @@ pcall(function()
     end
     function refreshRows() if panel.Visible then if M.view == "search" then renderResults() elseif M.view == "queue" then renderQueue() end end end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local doSearchImpl
     -- ---------------- Spotify-style suggestions ----------------
     local sugg = mk("Frame", panel, { Name = "Suggest", Size = UDim2.new(1, -20, 0, 0), Position = UDim2.fromOffset(10, 72), BackgroundColor3 = rgb(30, 30, 36), Visible = false, ClipsDescendants = true, ZIndex = 300, Corner = UDim.new(0, 12), Stroke = { Color = GREEN, Thickness = 1, Transparency = 0.6 } })
@@ -16337,6 +16475,7 @@ pcall(function()
         end)
     end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     function M.doSearch(q) return doSearchImpl(q) end
     local function doSearch(q)
         q = (q or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -16394,6 +16533,7 @@ pcall(function()
             end
         end)
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     doSearchImpl = doSearch
     local function submit(text)
         hideSugg()
@@ -16446,6 +16586,7 @@ pcall(function()
         end
     end)
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     function refreshNow()
         local tr = M.cur
         if not tr then
@@ -16492,6 +16633,7 @@ pcall(function()
             searchAll("", function(res) M.results = res; if M.view == "search" and panel.Visible then renderResults() end end)
         end
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function closePanel()
         Svc.Tween:Create(pScale, TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.In), { Scale = 0.9 }):Play()
         task.delay(0.16, function() panel.Visible = false end)
@@ -16541,6 +16683,7 @@ pcall(function()
         for n in pairs(M.granted) do table.insert(l, n) end
         post("__MACC__:" .. table.concat(l, ","))
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     task.delay(7, M.broadcastAccess)
     Svc.Players.PlayerAdded:Connect(function() task.delay(5, M.broadcastAccess) end)
 
@@ -16653,6 +16796,7 @@ end)
 -- =========================================================
 -- ⚡ TXR PERFORMANCE ENGINE: Max FPS + low graphics (reversible), auto assist, iOS-safe music, memory janitor
 -- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 pcall(function()
     local P = { mode = 0, fps = 60, base = {}, touched = setmetatable({}, { __mode = "k" }), gen = 0 }
     S.Perf = P
@@ -16713,6 +16857,7 @@ pcall(function()
         end
     end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function applyLow(level)   -- level: 2 BOOST, 3 ULTRA
         P.gen = P.gen + 1
         local my = P.gen
@@ -16766,6 +16911,7 @@ pcall(function()
     end
 
     -- AUTO assist: if FPS stays low, lower graphics step by step
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     task.spawn(function()
         local lowFor = 0
         while true do
@@ -16821,6 +16967,7 @@ pcall(function()
             overlay.TextColor3 = fpsColor(P.fps)
         end)
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     P.refreshBtn = refresh
 
     local okUI = pcall(function()
@@ -16897,6 +17044,7 @@ pcall(function()
         pcall(function() UI.moreDrawer:GetPropertyChangedSignal("Visible"):Connect(function() if UI.moreDrawer.Visible and isOpen then toggleP(false) end end) end)
     end)
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     task.spawn(function()
         while true do
             task.wait(1)
