@@ -11297,7 +11297,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V36 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V37 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -16904,7 +16904,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
 
 do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     function P.save()
-        pcall(function() S.writeF(FILE, Svc.Http:JSONEncode({ mode = P.mode, cap = P.capOverride or 0, overlay = P.overlay and 1 or 0, jan = P.jan and 1 or 0, safe = (S.Music and S.Music.safe) and 1 or 0 })) end)
+        pcall(function() S.writeF(FILE, Svc.Http:JSONEncode({ mode = P.mode, cap = P.capOverride or 0, overlay = P.overlay and 1 or 0, jan = P.jan and 1 or 0, v = 2, safe = (S.Music and S.Music.safe) and 1 or 0 })) end)
     end
     function P.applyCap()
         if P.capOverride then P.forceFps(P.capOverride) end
@@ -17088,87 +17088,109 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
             P.overlay = (d.overlay == 1)
             if d.jan == 0 then P.jan = false end
             if d.cap and d.cap > 0 then P.capOverride = d.cap end
+            if d.v ~= 2 then P.capOverride = 240 end   -- older save: move to max FPS once
             if d.safe == 1 and S.Music then S.Music.safe = true end
             local m = tonumber(d.mode) or 0
             if m > 0 and m <= 3 then P.set(math.floor(m)) else P.applyCap() end
+        end
+        if not ok or type(d) ~= "table" then
+            -- first run: lift the cap to the max and let AUTO lower graphics only if needed
+            P.capOverride = 240
+            P.set(1)
         end
         refresh()
     end)
 end)
 -- =========================================================
--- 🎯 TXR UI CULL ENGINE: the 60fps loop animated EVERY badge / tick / AI core in all 320 cards, even hidden tabs and
--- off-screen cards (7+ property writes each, every frame = the lag). This parks the invisible ones; same look, far less work.
+-- 🎯 TXR UI CULL ENGINE v2: the per-frame loops animate EVERY badge / tick / AI core / avatar-frame / FX in all cards,
+-- even hidden tabs and off-screen rows (many property writes each, every frame = the lag).
+-- This parks the invisible ones and wakes them the moment they show again. Same look, far less work.
 -- =========================================================
 pcall(function()
-    local feedRef = function() return UI.messageFeed end
-    local parked = { { list = "activeBadgesList", key = "badgeGlow", items = {} },
-                     { list = "activeBlueTicksList", key = "host", items = {} },
-                     { list = "activeAICoresList", key = "ring", items = {} } }
-    local function cardOf(inst)
-        local feed = feedRef()
+    -- key == nil  -> the list item IS the instance
+    local GROUPS = {
+        { list = "activeBadgesList", key = "badgeGlow" },
+        { list = "activeBlueTicksList", key = "host" },
+        { list = "activeAICoresList", key = "ring" },
+        { list = "activeAvatarFramesList", key = "root", dead = function(it) if it.backRoot and it.backRoot.Parent then pcall(function() it.backRoot:Destroy() end) end end },
+        { list = "activeFxList", key = "host" },
+        { list = "broadcastGlowCards", key = nil },
+    }
+    for _, g in ipairs(GROUPS) do g.parked = {} end
+
+    local function instOf(g, it) if g.key then return it[g.key] end return it end
+
+    -- visible on screen? (every ancestor visible + inside its nearest scrolling area, with a small margin)
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
+    local function shown(inst)
         local cur = inst
+        local scroller
+        local gui = UI.gui
         local guard = 0
-        while cur and cur.Parent and guard < 30 do
-            if cur.Parent == feed then return cur end
+        while cur and cur ~= gui and guard < 40 do
+            if cur:IsA("GuiObject") then
+                if not cur.Visible then return false end
+                if not scroller and cur:IsA("ScrollingFrame") and cur ~= inst then scroller = cur end
+            end
             cur = cur.Parent
             guard = guard + 1
         end
-        return nil
+        if not cur then return false end
+        if scroller then
+            local ap, as = inst.AbsolutePosition, inst.AbsoluteSize
+            local fp, fs = scroller.AbsolutePosition, scroller.AbsoluteSize
+            if (ap.Y + as.Y < fp.Y - 140) or (ap.Y > fp.Y + fs.Y + 140) then return false end
+            if (ap.X + as.X < fp.X - 140) or (ap.X > fp.X + fs.X + 140) then return false end
+        end
+        return true
     end
-    local function onScreen(card, feed)
-        if not card.Visible then return false end
-        local ap, as = card.AbsolutePosition, card.AbsoluteSize
-        local fp, fs = feed.AbsolutePosition, feed.AbsoluteSize
-        return (ap.Y + as.Y > fp.Y - 120) and (ap.Y < fp.Y + fs.Y + 120)
-    end
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
+
     local function pass()
-        local feed = feedRef()
-        if not (feed and feed.Parent and UI.mainFrame.Visible) then return end
-        for _, g in ipairs(parked) do
+        if not (UI.gui and UI.gui.Parent and UI.mainFrame.Visible) then return end
+        for _, g in ipairs(GROUPS) do
             local active = S[g.list]
             if type(active) == "table" then
-            -- 1) active -> park the ones that are not on screen
-            for i = #active, 1, -1 do
-                local it = active[i]
-                local inst = it[g.key]
-                if inst and inst.Parent then
-                    local card = cardOf(inst)
-                    if card and not onScreen(card, feed) then
+                -- active -> park whatever is not visible
+                for i = #active, 1, -1 do
+                    local it = active[i]
+                    local inst = it and instOf(g, it)
+                    if inst and inst.Parent and not shown(inst) then
                         table.remove(active, i)
-                        g.items[#g.items + 1] = { it = it, card = card }
+                        g.parked[#g.parked + 1] = it
+                    end
+                end
+                -- parked -> wake the ones that are visible again, forget dead ones
+                if #g.parked > 0 then
+                    local have = {}
+                    for _, it in ipairs(active) do local x = instOf(g, it); if x then have[x] = true end end
+                    for i = #g.parked, 1, -1 do
+                        local it = g.parked[i]
+                        local inst = instOf(g, it)
+                        if not (inst and inst.Parent) then
+                            table.remove(g.parked, i)
+                            if g.dead then pcall(g.dead, it) end
+                        elseif have[inst] then
+                            table.remove(g.parked, i)
+                        elseif shown(inst) then
+                            table.remove(g.parked, i)
+                            active[#active + 1] = it
+                        end
                     end
                 end
             end
-            -- 2) parked -> bring back the ones that became visible (or drop dead ones)
-            for i = #g.items, 1, -1 do
-                local p = g.items[i]
-                local inst = p.it[g.key]
-                if not (inst and inst.Parent and p.card.Parent) then
-                    table.remove(g.items, i)
-                elseif onScreen(p.card, feed) then
-                    table.remove(g.items, i)
-                    active[#active + 1] = p.it
-                end
-            end
-            end
         end
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     task.spawn(function()
         while _G.TXR_IsPolling and UI.gui and UI.gui.Parent do
-            task.wait(0.35)
+            task.wait(0.3)
             pcall(pass)
         end
     end)
-    -- the moment a tab is switched, re-evaluate immediately (no wait for the next tick)
-    pcall(function()
-        local prev = S.switchChatTab
-        if prev then
-            S.switchChatTab = function(...)
-                local r = prev(...)
-                task.delay(0.05, function() pcall(pass) end)
-                return r
-            end
-        end
-    end)
+    -- tab buttons / open: re-evaluate immediately (the original handlers use the local function, so hook the buttons)
+    local function soon() task.delay(0.04, function() pcall(pass) end) end
+    for _, nm in ipairs({ "serverBtn", "globalBtn", "dmTabBtn", "rankTabBtn", "extraTabBtn", "openBtn" }) do
+        pcall(function() UI[nm].MouseButton1Click:Connect(soon) end)
+    end
+    pcall(function() UI.mainFrame:GetPropertyChangedSignal("Visible"):Connect(soon) end)
 end)
