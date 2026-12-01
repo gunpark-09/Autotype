@@ -11297,7 +11297,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V35 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V36 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -16814,6 +16814,21 @@ pcall(function()
         end)
     end
 
+    -- try EVERY known way to lift the frame cap (which ones exist depends on your executor)
+    P.api = { cap = (type(setfpscap) == "function"), flag = (type(setfflag) == "function") }
+    function P.forceFps(n)
+        P.target = n
+        pcall(function() if setfpscap then setfpscap(n) end end)
+        pcall(function() if getgenv and getgenv().setfpscap then getgenv().setfpscap(n) end end)
+        if setfflag then
+            for _, nm in ipairs({ "TaskSchedulerTargetFps", "DFIntTaskSchedulerTargetFps", "FIntTaskSchedulerTargetFps" }) do pcall(setfflag, nm, tostring(n)) end
+            for _, nm in ipairs({ "FFlagTaskSchedulerLimitTargetFps", "DFFlagTaskSchedulerLimitTargetFps" }) do pcall(setfflag, nm, "False") end
+            pcall(setfflag, "DFIntMaxFrameBufferSize", "4")
+        end
+        pcall(function() settings().Rendering.FrameRateManager = Enum.FramerateManagerMode.Off end)
+        pcall(function() settings().Rendering.EnableFRM = false end)
+    end
+
     local function remember(inst, prop)
         local rec = P.touched[inst]
         if not rec then rec = {}; P.touched[inst] = rec end
@@ -16839,6 +16854,7 @@ pcall(function()
         P.base = {}
     end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local FX = { ParticleEmitter = true, Trail = true, Beam = true, Smoke = true, Fire = true, Sparkles = true }
     local POST = { BloomEffect = true, BlurEffect = true, SunRaysEffect = true, DepthOfFieldEffect = true, ColorCorrectionEffect = false }
     local function lowerOne(d, ultra)
@@ -16857,7 +16873,6 @@ pcall(function()
         end
     end
 
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function applyLow(level)   -- level: 2 BOOST, 3 ULTRA
         P.gen = P.gen + 1
         local my = P.gen
@@ -16867,7 +16882,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         if P.base.cap == nil then P.base.cap = 60 end
         pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
         pcall(function() Lighting.GlobalShadows = false end)
-        pcall(function() if setfpscap then setfpscap(ultra and 240 or 120) end end)
+        P.forceFps(ultra and 240 or 144)
         pcall(function() sethiddenproperty(workspace.Terrain, "Decoration", false) end)
         pcall(function() setp(workspace.Terrain, "WaterWaveSize", 0); setp(workspace.Terrain, "WaterReflectance", 0) end)
         for _, d in ipairs(Lighting:GetDescendants()) do pcall(lowerOne, d, ultra) end
@@ -16887,11 +16902,12 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         end)
     end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     function P.save()
         pcall(function() S.writeF(FILE, Svc.Http:JSONEncode({ mode = P.mode, cap = P.capOverride or 0, overlay = P.overlay and 1 or 0, jan = P.jan and 1 or 0, safe = (S.Music and S.Music.safe) and 1 or 0 })) end)
     end
     function P.applyCap()
-        if P.capOverride then pcall(function() if setfpscap then setfpscap(P.capOverride) end end) end
+        if P.capOverride then P.forceFps(P.capOverride) end
     end
     P.jan = true
 
@@ -16901,7 +16917,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         if P.conn then P.conn:Disconnect(); P.conn = nil end
         restoreAll()
         if mode == 1 then
-            pcall(function() if setfpscap then setfpscap(144) end end)   -- AUTO: high cap, graphics lowered only when FPS stays low
+            P.forceFps(144)   -- AUTO: high cap, graphics lowered only when FPS stays low
         elseif mode >= 2 then
             applyLow(mode)
         end
@@ -16911,7 +16927,6 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
     end
 
     -- AUTO assist: if FPS stays low, lower graphics ONE step at a time (never re-scans the world repeatedly)
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     task.spawn(function()
         local lowFor = 0
         while true do
@@ -16944,8 +16959,9 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
     end)
 
     -- ===== SETTINGS BUTTON (gear, right next to ME) + panel =====
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local GREEN, OFFC = rgb(40, 230, 130), rgb(30, 38, 54)
-    local gearBtn, panel, pScale, fpsBig, memLbl
+    local gearBtn, panel, pScale, fpsBig, memLbl, capInfo
     local modeBtns, capBtns, togs = {}, {}, {}
     local overlay = mk("TextLabel", UI.gui, { Name = "TXRFpsOverlay", Size = UDim2.fromOffset(78, 20), Position = UDim2.new(0, 8, 0, 4), BackgroundColor3 = rgb(8, 10, 16), BackgroundTransparency = 0.35, Text = "", TextColor3 = GREEN, Font = Enum.Font.GothamBold, TextSize = 12, Visible = false, ZIndex = 9999 })
     mk("UICorner", overlay, { CornerRadius = UDim.new(0, 6) })
@@ -16968,11 +16984,21 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
             overlay.TextColor3 = fpsColor(P.fps)
         end)
     end
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     P.refreshBtn = refresh
 
+    function P.checkCap(n)
+        if capInfo then capInfo.Text = string.format("API: setfpscap %s, setfflag %s. Testing %d FPS...", P.api.cap and "yes" or "NO", P.api.flag and "yes" or "NO", n) end
+        task.spawn(function()
+            task.wait(3.5)
+            local f = P.fps
+            if not capInfo then return end
+            if f >= n * 0.85 then capInfo.Text = string.format("OK: running %d FPS (target %d).", f, n)
+            elseif f <= 62 and n > 62 then capInfo.Text = string.format("Roblox/your phone caps at ~60 here (now %d). Executor API: setfpscap %s, setfflag %s. This limit is inside the Roblox app - a script cannot lift it if both are NO.", f, P.api.cap and "yes" or "NO", P.api.flag and "yes" or "NO")
+            else capInfo.Text = string.format("Now %d FPS (target %d) - game/GPU is the limit; try BOOST/ULTRA.", f, n) end
+        end)
+    end
     local okUI = pcall(function()
-        panel = mk("Frame", UI.mainFrame, { Name = "TXRSettingsPanel", Size = UDim2.fromOffset(250, 300), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 50), BackgroundColor3 = rgb(10, 14, 24), BackgroundTransparency = 0.04, Visible = false, ZIndex = 80 })
+        panel = mk("Frame", UI.mainFrame, { Name = "TXRSettingsPanel", Size = UDim2.fromOffset(250, 340), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 50), BackgroundColor3 = rgb(10, 14, 24), BackgroundTransparency = 0.04, Visible = false, ZIndex = 80 })
         mk("UICorner", panel, { CornerRadius = UDim.new(0, 12) })
         mk("UIStroke", panel, { Color = Colors.PrimaryDark, Thickness = 1.2, Transparency = 0.3 })
         pScale = mk("UIScale", panel, { Scale = 0 })
@@ -17001,8 +17027,10 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         for m = 0, 3 do modeBtns[m] = chip(r1, NAMES[m], 0.25, function() P.escalated = nil; P.set(m) end, m) end
         label("FPS CAP", 6, 9, rgb(150, 160, 180), 12)
         local r2 = rowOf(7)
-        local caps = { { "60", 60 }, { "90", 90 }, { "120", 120 }, { "240", 240 }, { "FREE", 999 } }
-        for i, c in ipairs(caps) do capBtns[c[2]] = chip(r2, c[1], 0.2, function() P.capOverride = c[2]; P.applyCap(); P.save() end, i) end
+        local caps = { { "90", 90 }, { "120", 120 }, { "144", 144 }, { "165", 165 }, { "240", 240 } }
+        for i, c in ipairs(caps) do capBtns[c[2]] = chip(r2, c[1], 0.2, function() P.capOverride = c[2]; P.applyCap(); P.save(); P.checkCap(c[2]) end, i) end
+        capInfo = label("", 8, 8.5, rgb(150, 160, 180), 24)
+        capInfo.TextWrapped = true; capInfo.TextYAlignment = Enum.TextYAlignment.Top
 
         local function toggle(key, txt, order, get, set)
             local b = mk("TextButton", box, { Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = OFFC, Text = txt, TextColor3 = Colors.Text, Font = Enum.Font.GothamBold, TextSize = 9.6, AutoButtonColor = true, LayoutOrder = order, ZIndex = 83 })
@@ -17010,10 +17038,10 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
             togs[key] = { btn = b, label = txt, get = get }
             b.MouseButton1Click:Connect(function() pcall(set); P.save(); refresh() end)
         end
-        toggle("overlay", "📊  SHOW FPS ON SCREEN", 8, function() return P.overlay end, function() P.overlay = not P.overlay end)
-        toggle("safe", "🍎  IOS SAFE MUSIC", 9, function() return S.Music and S.Music.safe end, function() if S.Music then S.Music.safe = not S.Music.safe end end)
-        toggle("jan", "🧹  AUTO CLEAN MEMORY", 10, function() return P.jan end, function() P.jan = not P.jan end)
-        local clean = mk("TextButton", box, { Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = rgb(30, 90, 70), Text = "🧽  CLEAN NOW", TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBold, TextSize = 9.6, AutoButtonColor = true, LayoutOrder = 11, ZIndex = 83 })
+        toggle("overlay", "📊  SHOW FPS ON SCREEN", 9, function() return P.overlay end, function() P.overlay = not P.overlay end)
+        toggle("safe", "🍎  IOS SAFE MUSIC", 10, function() return S.Music and S.Music.safe end, function() if S.Music then S.Music.safe = not S.Music.safe end end)
+        toggle("jan", "🧹  AUTO CLEAN MEMORY", 11, function() return P.jan end, function() P.jan = not P.jan end)
+        local clean = mk("TextButton", box, { Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = rgb(30, 90, 70), Text = "🧽  CLEAN NOW", TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBold, TextSize = 9.6, AutoButtonColor = true, LayoutOrder = 12, ZIndex = 83 })
         mk("UICorner", clean, { CornerRadius = UDim.new(0, 7) })
         clean.MouseButton1Click:Connect(function()
             local before = memMB()
@@ -17065,5 +17093,82 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
             if m > 0 and m <= 3 then P.set(math.floor(m)) else P.applyCap() end
         end
         refresh()
+    end)
+end)
+-- =========================================================
+-- 🎯 TXR UI CULL ENGINE: the 60fps loop animated EVERY badge / tick / AI core in all 320 cards, even hidden tabs and
+-- off-screen cards (7+ property writes each, every frame = the lag). This parks the invisible ones; same look, far less work.
+-- =========================================================
+pcall(function()
+    local feedRef = function() return UI.messageFeed end
+    local parked = { { list = "activeBadgesList", key = "badgeGlow", items = {} },
+                     { list = "activeBlueTicksList", key = "host", items = {} },
+                     { list = "activeAICoresList", key = "ring", items = {} } }
+    local function cardOf(inst)
+        local feed = feedRef()
+        local cur = inst
+        local guard = 0
+        while cur and cur.Parent and guard < 30 do
+            if cur.Parent == feed then return cur end
+            cur = cur.Parent
+            guard = guard + 1
+        end
+        return nil
+    end
+    local function onScreen(card, feed)
+        if not card.Visible then return false end
+        local ap, as = card.AbsolutePosition, card.AbsoluteSize
+        local fp, fs = feed.AbsolutePosition, feed.AbsoluteSize
+        return (ap.Y + as.Y > fp.Y - 120) and (ap.Y < fp.Y + fs.Y + 120)
+    end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
+    local function pass()
+        local feed = feedRef()
+        if not (feed and feed.Parent and UI.mainFrame.Visible) then return end
+        for _, g in ipairs(parked) do
+            local active = S[g.list]
+            if type(active) == "table" then
+            -- 1) active -> park the ones that are not on screen
+            for i = #active, 1, -1 do
+                local it = active[i]
+                local inst = it[g.key]
+                if inst and inst.Parent then
+                    local card = cardOf(inst)
+                    if card and not onScreen(card, feed) then
+                        table.remove(active, i)
+                        g.items[#g.items + 1] = { it = it, card = card }
+                    end
+                end
+            end
+            -- 2) parked -> bring back the ones that became visible (or drop dead ones)
+            for i = #g.items, 1, -1 do
+                local p = g.items[i]
+                local inst = p.it[g.key]
+                if not (inst and inst.Parent and p.card.Parent) then
+                    table.remove(g.items, i)
+                elseif onScreen(p.card, feed) then
+                    table.remove(g.items, i)
+                    active[#active + 1] = p.it
+                end
+            end
+            end
+        end
+    end
+    task.spawn(function()
+        while _G.TXR_IsPolling and UI.gui and UI.gui.Parent do
+            task.wait(0.35)
+            pcall(pass)
+        end
+    end)
+    -- the moment a tab is switched, re-evaluate immediately (no wait for the next tick)
+    pcall(function()
+        local prev = S.switchChatTab
+        if prev then
+            S.switchChatTab = function(...)
+                local r = prev(...)
+                task.delay(0.05, function() pcall(pass) end)
+                return r
+            end
+        end
     end)
 end)
