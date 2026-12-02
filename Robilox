@@ -11297,7 +11297,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V39 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V41 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -14952,7 +14952,7 @@ pcall(function()
     M.allowed, M.granted = {}, {}
     M.queue, M.idx, M.cur = {}, 0, nil
     M.shuffle, M.rep, M.vol = false, 0, 0.8
-    M.live, M.liveMode, M.follow = false, 0, true
+    M.live, M.liveMode, M.follow = true, 2, true   -- always LIVE to ALL servers
     M.token, M.view = 0, "search"
     M.results = {}
     M.safe = false   -- low-memory mode (auto-on for iOS): one download thread, no progressive hot-swap, no prefetch, size cap
@@ -16596,11 +16596,10 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
     end
     liveChip.MouseButton1Click:Connect(function()
         if isOwner() then
-            M.liveMode = (M.liveMode + 1) % 3
-            M.live = M.liveMode > 0
+            -- fixed: global broadcast. Tapping just re-sends what is playing (re-sync everybody)
+            M.liveMode, M.live = 2, true
             paintLive()
-            if M.live and M.cur then livePacket(snd.IsPlaying and "play" or "pause", snd.TimePosition)
-            elseif not M.live then post("__MNOW__:stop|" .. os.time() .. "|0|||||||A|" .. game.JobId) end
+            if M.cur then livePacket(snd.IsPlaying and "play" or "pause", snd.TimePosition) end
         else
             M.follow = not M.follow
             paintLive()
@@ -16825,7 +16824,8 @@ pcall(function()
     local RS = game:GetService("RunService")
     local Lighting = game:GetService("Lighting")
     local FILE = "TXR_Music/perf_mode.txt"
-    local NAMES = { [0] = "OFF", [1] = "AUTO", [2] = "BOOST", [3] = "ULTRA" }
+    local NAMES = { [0] = "OFF", [1] = "AUTO", [2] = "BOOST", [3] = "ULTRA", [4] = "LITE" }
+    P.bootAt = tick()
 
     -- live FPS meter (average over ~1s, costs almost nothing)
     do
@@ -16863,6 +16863,7 @@ pcall(function()
         remember(inst, prop)
         pcall(function() inst[prop] = val end)
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function restoreAll()
         for inst, rec in pairs(P.touched) do
             for prop, o in pairs(rec) do pcall(function() inst[prop] = o.v end) end
@@ -16876,7 +16877,6 @@ pcall(function()
         P.base = {}
     end
 
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local FX = { ParticleEmitter = true, Trail = true, Beam = true, Smoke = true, Fire = true, Sparkles = true }
     local POST = { BloomEffect = true, BlurEffect = true, SunRaysEffect = true, DepthOfFieldEffect = true, ColorCorrectionEffect = false }
     local function lowerOne(d, ultra)
@@ -16898,7 +16898,8 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
     local function applyLow(level)   -- level: 2 BOOST, 3 ULTRA
         P.gen = P.gen + 1
         local my = P.gen
-        local ultra = (level == 3)
+        local ultra = (level >= 3)
+        P.lite = (level >= 4)
         if P.base.quality == nil then pcall(function() P.base.quality = settings().Rendering.QualityLevel end) end
         if P.base.shadows == nil then pcall(function() P.base.shadows = Lighting.GlobalShadows end) end
         if P.base.cap == nil then P.base.cap = 60 end
@@ -16920,7 +16921,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         end)
         if P.conn then P.conn:Disconnect() end
         P.conn = workspace.DescendantAdded:Connect(function(d)   -- new objects are lowered too
-            if P.mode >= 2 then task.defer(function() pcall(lowerOne, d, P.mode == 3) end) end
+            if P.mode >= 2 then task.defer(function() pcall(lowerOne, d, P.mode >= 3) end) end
         end)
     end
 
@@ -16936,8 +16937,10 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
     function P.set(mode)
         P.mode = mode
         P.gen = P.gen + 1
+        P.lite = false
         if P.conn then P.conn:Disconnect(); P.conn = nil end
         restoreAll()
+        pcall(function() UI.aura.Visible = true; UI.shadow.Visible = true end)
         if mode == 1 then
             P.forceFps(144)   -- AUTO: high cap, graphics lowered only when FPS stays low
         elseif mode >= 2 then
@@ -16953,19 +16956,26 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         local lowFor = 0
         while true do
             task.wait(2)
-            if P.mode == 1 or P.mode == 2 then
-                if P.fps < 40 then lowFor = lowFor + 2 else lowFor = 0 end
-                if lowFor >= 10 then
+            if P.mode == 1 and tick() - P.bootAt > 30 then
+                -- step up one level whenever FPS stays under the bar for 6s: BOOST (<50) -> ULTRA (<40). LITE is manual only.
+                local lvl = P.escalated or 1
+                local bar = (lvl == 1 and 50) or (lvl == 2 and 40) or (lvl == 3 and 32) or 0
+                if lvl < 3 and P.fps < bar then lowFor = lowFor + 2 else lowFor = 0 end
+                if lowFor >= 6 then
                     lowFor = 0
-                    if P.mode == 1 and not P.escalated then P.escalated = 2; applyLow(2); P.mode = 1
-                    elseif P.mode == 1 and P.escalated == 2 and P.fps < 28 then P.escalated = 3; applyLow(3); P.mode = 1
-                    elseif P.mode == 2 and P.fps < 28 then P.set(3) end
+                    P.escalated = lvl + 1
+                    applyLow(P.escalated); P.mode = 1
+                    if P.refreshBtn then P.refreshBtn() end
                 end
+            elseif P.mode == 2 then
+                if P.fps < 34 then lowFor = lowFor + 2 else lowFor = 0 end
+                if lowFor >= 8 then lowFor = 0; P.set(3) end
             else lowFor = 0 end
         end
     end)
 
     -- memory janitor: keeps FPS from sagging after long sessions
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     task.spawn(function()
         while true do
             task.wait(30)   -- no forced collections (they cause hitches); only help when script memory is really high
@@ -16981,7 +16991,6 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
     end)
 
     -- ===== SETTINGS BUTTON (gear, right next to ME) + panel =====
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local GREEN, OFFC = rgb(40, 230, 130), rgb(30, 38, 54)
     local gearBtn, panel, pScale, fpsBig, memLbl, capInfo
     local modeBtns, capBtns, togs = {}, {}, {}
@@ -16993,7 +17002,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
     local function refresh()
         pcall(function()
             if fpsBig then fpsBig.Text = P.fps .. " FPS"; fpsBig.TextColor3 = fpsColor(P.fps) end
-            if memLbl then memLbl.Text = string.format("Script RAM %.0f MB   •   %s", memMB(), (P.mode == 1 and P.escalated) and "AUTO (lowered)" or NAMES[P.mode]) end
+            if memLbl then memLbl.Text = string.format("Script RAM %.0f MB   •   %s", memMB(), (P.mode == 1 and P.escalated) and ("AUTO (" .. NAMES[math.min(P.escalated, 4)] .. ")") or NAMES[P.mode]) end
             for m, b in pairs(modeBtns) do b.BackgroundColor3 = (P.mode == m) and GREEN or OFFC; b.TextColor3 = (P.mode == m) and rgb(0, 0, 0) or Colors.Text end
             for v, b in pairs(capBtns) do local on = ((P.capOverride or -1) == v); b.BackgroundColor3 = on and GREEN or OFFC; b.TextColor3 = on and rgb(0, 0, 0) or Colors.Text end
             for k, t in pairs(togs) do
@@ -17019,6 +17028,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
             else capInfo.Text = string.format("Now %d FPS (target %d) - game/GPU is the limit; try BOOST/ULTRA.", f, n) end
         end)
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local okUI = pcall(function()
         panel = mk("Frame", UI.mainFrame, { Name = "TXRSettingsPanel", Size = UDim2.fromOffset(250, 340), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 50), BackgroundColor3 = rgb(10, 14, 24), BackgroundTransparency = 0.04, Visible = false, ZIndex = 80 })
         mk("UICorner", panel, { CornerRadius = UDim.new(0, 12) })
@@ -17046,7 +17056,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         end
         label("GRAPHICS MODE", 4, 9, rgb(150, 160, 180), 12)
         local r1 = rowOf(5)
-        for m = 0, 3 do modeBtns[m] = chip(r1, NAMES[m], 0.25, function() P.escalated = nil; P.set(m) end, m) end
+        for m = 0, 4 do modeBtns[m] = chip(r1, NAMES[m], 0.2, function() P.escalated = nil; P.set(m) end, m) end
         label("FPS CAP", 6, 9, rgb(150, 160, 180), 12)
         local r2 = rowOf(7)
         local caps = { { "90", 90 }, { "120", 120 }, { "144", 144 }, { "165", 165 }, { "240", 240 } }
@@ -17113,7 +17123,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
             if d.v ~= 2 then P.capOverride = 240 end   -- older save: move to max FPS once
             if d.safe == 1 and S.Music then S.Music.safe = true end
             local m = tonumber(d.mode) or 0
-            if m > 0 and m <= 3 then P.set(math.floor(m)) else P.applyCap() end
+            if m > 0 and m <= 4 then P.set(math.floor(m)) elseif d.v ~= 2 then P.set(1) else P.applyCap() end
         end
         if not ok or type(d) ~= "table" then
             -- first run: lift the cap to the max and let AUTO lower graphics only if needed
@@ -17169,6 +17179,9 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
 
     local function pass()
         if not (UI.gui and UI.gui.Parent and UI.mainFrame.Visible) then return end
+        local lite = S.Perf and S.Perf.lite
+        local CAP = 8
+        if lite then pcall(function() UI.aura.Visible = false; UI.shadow.Visible = false end) end
         for _, g in ipairs(GROUPS) do
             local active = S[g.list]
             if type(active) == "table" then
@@ -17177,6 +17190,13 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
                     local it = active[i]
                     local inst = it and instOf(g, it)
                     if inst and inst.Parent and not shown(inst) then
+                        table.remove(active, i)
+                        g.parked[#g.parked + 1] = it
+                    end
+                end
+                if lite and #active > CAP then   -- LITE: only the first few animated items run, the rest stay still
+                    for i = #active, CAP + 1, -1 do
+                        local it = active[i]
                         table.remove(active, i)
                         g.parked[#g.parked + 1] = it
                     end
@@ -17193,7 +17213,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
                             if g.dead then pcall(g.dead, it) end
                         elseif have[inst] then
                             table.remove(g.parked, i)
-                        elseif shown(inst) then
+                        elseif shown(inst) and ((not lite) or #active < CAP) then
                             table.remove(g.parked, i)
                             active[#active + 1] = it
                         end
@@ -17354,6 +17374,14 @@ pcall(function()
         if pQ then return end
         pQ = true
         task.delay(2.4, function() pQ = false; pcall(origP) end)
+    end
+    -- profile editing: broadcastMyProfileStyle (follower fill, feed avatar refresh, 5 network posts) no longer runs inside the click
+    local origB = broadcastMyProfileStyle
+    local bQ = false
+    broadcastMyProfileStyle = function(...)
+        if bQ then return end
+        bQ = true
+        task.delay(0.7, function() bQ = false; pcall(origB) end)
     end
     local origLB = S.refreshFollowersLeaderboard
     if origLB then
