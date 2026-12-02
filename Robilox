@@ -11297,7 +11297,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V41 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V42 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -15037,24 +15037,42 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         function(u) return "https://api.allorigins.win/raw?url=" .. Svc.Http:UrlEncode(u) end,
         function(u) return "https://corsproxy.io/?" .. Svc.Http:UrlEncode(u) end,
     }
+    -- three independent attempts (direct / executor HttpGet / relay) in their own threads: a HUNG request can never block the others
+    local inflight = 0
     local function raceGet(url, timeout, valid)
-        local function okBody(body, code)
-            return body and #body > 0 and (code == nil or code == 200) and (not valid or valid(body))
+        local result, finished = nil, 0
+        local total = 3
+        local function launch(delay, fn)
+            task.spawn(function()
+                if delay > 0 then task.wait(delay) end
+                if result or not alive() or inflight >= 9 then finished = finished + 1; return end
+                inflight = inflight + 1
+                local released = false
+                local function release() if not released then released = true; inflight = math.max(0, inflight - 1) end end
+                task.delay(30, release)   -- a request stuck forever stops counting after 30s
+                local body, code = nil, nil
+                pcall(function() body, code = fn() end)
+                release()
+                if body and type(body) == "string" and #body > 0 and (code == nil or code == 200) and (not valid or valid(body)) then
+                    if not result then result = body end
+                else
+                    M.lastErr = code and ("HTTP " .. tostring(code)) or "no reply"
+                end
+                finished = finished + 1
+            end)
         end
-        local res = req({ Url = PX(url), Method = "GET", Headers = { ["User-Agent"] = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36" } }, timeout)
-        if res then
-            local code = res.StatusCode or res.Status
-            if okBody(res.Body, code) then return res.Body end
-            M.lastErr = "HTTP " .. tostring(code)
-        else
-            M.lastErr = "no reply"
-        end
-        if not alive() then return nil end
-        local ok, body = pcall(function() return game:HttpGet(PX(url), true) end)
-        if ok and type(body) == "string" and okBody(body, nil) then return body end
-        local r2 = req({ Url = PROXIES[1](url), Method = "GET" }, timeout)
-        if r2 and okBody(r2.Body, r2.StatusCode or r2.Status) then return r2.Body end
-        return nil
+        launch(0, function()
+            local res = req({ Url = PX(url), Method = "GET", Headers = { ["User-Agent"] = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36" } })
+            if res then return res.Body, (res.StatusCode or res.Status) end
+        end)
+        launch(2.0, function() return game:HttpGet(PX(url), true), nil end)
+        launch(4.5, function()
+            local res = req({ Url = PROXIES[1](url), Method = "GET" })
+            if res then return res.Body, (res.StatusCode or res.Status) end
+        end)
+        local t0 = tick()
+        while not result and finished < total and tick() - t0 < (timeout or 10) + 6 do task.wait(0.03) end
+        return result
     end
     local function jsonOk(b) return b:match("^%s*[%{%[]") ~= nil end
     local NETC = FOLDER .. "/net_cache_v1.json"
@@ -15062,6 +15080,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
     pcall(function()
         if S.isF(NETC) then local d = Svc.Http:JSONDecode(S.readF(NETC)); if type(d) == "table" then disk = d end end
     end)
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function diskSave()
         if not diskDirty then return end
         diskDirty = false
@@ -15106,8 +15125,8 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         end
         return nil
     end
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36"
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function hdr(res, name)
         if res and type(res.Headers) == "table" then
             for k, v in pairs(res.Headers) do if tostring(k):lower() == name then return v end end
@@ -15372,6 +15391,13 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
                 if not found then searchAll(qq, function(list, final) pick(list); if final then fin = true end end) end
                 local t0 = tick()
                 while not found and not fin and tick() - t0 < 14 and my == M.token do task.wait(0.05) end
+                if not found and my == M.token then   -- second try: song name alone (some sources dislike the artist text)
+                    setStatus("Trying another search...")
+                    fin = false
+                    searchAll(tr.title, function(list, final) pick(list); if final then fin = true end end)
+                    t0 = tick()
+                    while not found and not fin and tick() - t0 < 14 and my == M.token do task.wait(0.05) end
+                end
                 if my ~= M.token then return end
                 if not found then
                     setStatus("Not found (" .. tostring(M.lastErr or "net") .. ") - skipping")
@@ -16066,7 +16092,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         end)
     end
     local INDIAN = { "Arijit Singh", "Badshah", "Yo Yo Honey Singh", "Diljit Dosanjh", "AP Dhillon", "Sidhu Moose Wala", "Neha Kakkar", "Atif Aslam", "Shreya Ghoshal", "Divine", "Emiway Bantai", "KR$NA", "Raftaar", "Jubin Nautiyal", "Darshan Raval", "B Praak", "Guru Randhawa", "Sonu Nigam", "Kishore Kumar", "Lata Mangeshkar", "Mohammed Rafi", "A.R. Rahman", "Pritam", "Anirudh Ravichander", "Vishal Mishra", "Karan Aujla", "Prateek Kuhad", "Seedhe Maut", "MC Stan", "Tanishk Bagchi" }
-    local INDIAN_Q = { { "Bollywood Hits", "bollywood hits" }, { "Punjabi", "punjabi songs" }, { "Hindi Rap", "hindi rap" }, { "Lofi Hindi", "hindi lofi" }, { "90s Bollywood", "90s bollywood" }, { "Romantic Hindi", "hindi romantic songs" } }
+    local INDIAN_Q = { { "Bollywood Hits", "bollywood hits" }, { "Punjabi", 'artist:"Sidhu Moose Wala"' }, { "Hindi Rap", "hindi rap" }, { "Lofi Hindi", "hindi lofi" }, { "90s Bollywood", "90s bollywood" }, { "Romantic Hindi", "hindi romantic songs" } }
     local INTL = { "The Weeknd", "Drake", "Eminem", "Ed Sheeran", "Taylor Swift", "Post Malone", "Dua Lipa", "Justin Bieber", "Billie Eilish", "Travis Scott", "Kendrick Lamar", "Coldplay", "Imagine Dragons", "Bruno Mars", "Ariana Grande", "Linkin Park", "Juice WRLD", "XXXTentacion", "Alan Walker", "Marshmello", "Rihanna", "Kanye West", "Lil Nas X", "Sia" }
     -- ===== built-in catalog: lists show instantly (no network); the song is resolved only when you tap it =====
 do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
@@ -16102,7 +16128,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         ["MC Stan"] = "Insaan;Basti Ka Hasti;Tadipaar;Hustle;Khauf;Wata;Dekh Kaun Aaya;Mere Mann;Rider;Mere Jaisa Nahi;Ek Din Pyar;Kismat;Bhula Diya;Chaand;Jaan Se",
         ["Tanishk Bagchi"] = "Tareefan;Kamariya;Dilbar;Saki Saki;Hauli Hauli;Ghungroo;Cham Cham;Shona Shona;Tum Hi Aana;Aankh Marey;Mera Hai Tu;Dheeme Dheeme;Kudiye Ni;Lagdi Lahore Di;Kamli",
         ["Bollywood Hits"] = "Kesariya;Apna Bana Le;Jhoome Jo Pathaan;Chaleya;Tum Hi Ho;Raataan Lambiyan;Kala Chashma;Besharam Rang;Gerua;Ghungroo;Manike;Satranga;Zinda Banda;What Jhumka;Heeriye",
-        ["Punjabi"] = "Brown Munde;Lover;Softly;295;Excuse;Tauba Tauba;Moosetape;Laembadgini;Patola;Do You Know;Born To Shine;Chitta Kurta;Pasoori;Admirin You;Winning Speech",
+        ["Punjabi"] = "295;So High;Dollar;Legend;Old Skool;Same Beef;Just Listen;Bambiha Bole;Levels;47;Burberry;The Last Ride;Sattu;Warning Shots;Dhakka;Devil;Jail;Tibeyan Da Putt;Scapegoat;Chorni;Selfmade;Bitch I'm Back;Ego;Outlaw;Gunah;Calaboose;Bad Boy;Dilemma;Never Fold;Racks;Mafia;Brown Shortie;B-Town;Jatt Da Muqabala;Kehndi Si;Bhai Bhai;Dawood;Moosedrilla;Dil Da Mamla;Unfuckwithable;Death Route;Trend;Rooh;Fuck 'em All;Lehanga;GOAT;Facts;Pro Fan;Holiday;Moosetape",
         ["Hindi Rap"] = "Machayenge;Mere Gully Mein;Insaan;Namastute;Kohinoor;Khatam Hone Wala;Mantoiyat;Basti Ka Hasti;Nanchaku;Yeh Mera Bombay;Tadipaar;Elevated;Joota Phek Ke;Samajh Mein Aaya Kya;Hustle",
         ["Lofi Hindi"] = "Kahani Suno;Tum Hi Ho Lofi;Kesariya Lofi;Raabta Lofi;Channa Mereya Lofi;Pehli Nazar Mein Lofi;Heeriye Lofi;Apna Bana Le Lofi;Satranga Lofi;Tera Ban Jaunga Lofi;Phir Bhi Tumko Chahunga Lofi;Maan Meri Jaan Lofi;Sajni Lofi;Humsafar Lofi;Pasoori Lofi",
         ["90s Bollywood"] = "Tujhe Dekha To;Chaiyya Chaiyya;Pardesi Pardesi;Kuch Kuch Hota Hai;Tum Paas Aaye;Ek Ladki Ko Dekha;Dil To Pagal Hai;Jaadu Teri Nazar;Mera Dil Bhi Kitna Pagal Hai;Chura Ke Dil Mera;Dola Re Dola;Tip Tip Barsa Pani;Akele Hum Akele Tum;Aankhon Mein Teri;Pehla Nasha",
@@ -16139,8 +16165,9 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         local out = {}
         for t in raw:gmatch("[^;]+") do
             if #t > 1 then
-                local isArtist = not (name == "Bollywood Hits" or name == "Punjabi" or name == "Hindi Rap" or name == "Lofi Hindi" or name == "90s Bollywood" or name == "Romantic Hindi")
-                table.insert(out, { src = "stub", id = "stub:" .. name .. ":" .. t, title = t, artist = isArtist and name or "", q = isArtist and (t .. " " .. name) or t, dur = 0, url = "", full = false })
+                local aName = (name == "Punjabi") and "Sidhu Moose Wala" or name
+                local isArtist = (name == "Punjabi") or not (name == "Bollywood Hits" or name == "Hindi Rap" or name == "Lofi Hindi" or name == "90s Bollywood" or name == "Romantic Hindi")
+                table.insert(out, { src = "stub", id = "stub:" .. name .. ":" .. t, title = t, artist = isArtist and aName or "", q = isArtist and (t .. " " .. aName) or t, dur = 0, url = "", full = false })
             end
         end
         return out
