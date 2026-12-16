@@ -729,6 +729,457 @@ local S = {
     Admin = {}
 }
 
+
+-- =========================================================
+-- 🛡️ TXR SHIELD V1 — signed owner packets + forged-packet filter (innermost network layer)
+-- =========================================================
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
+do
+local __okSh, __errSh = pcall(function()
+local SH = {}
+do
+    local band, bxor, bnot, rshift, rrotate = bit32.band, bit32.bxor, bit32.bnot, bit32.rshift, bit32.rrotate
+    local KC = {
+        0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+    }
+    local M32 = 4294967296
+    function SH.sha256hex(msg)
+        local len = #msg
+        local bytes = {}
+        for i = 1, len do bytes[i] = string.byte(msg, i) end
+        bytes[#bytes + 1] = 0x80
+        while (#bytes % 64) ~= 56 do bytes[#bytes + 1] = 0 end
+        local bits = len * 8
+        local hi = math.floor(bits / M32)
+        local lo = bits % M32
+        for s = 24, 0, -8 do bytes[#bytes + 1] = math.floor(hi / (2 ^ s)) % 256 end
+        for s = 24, 0, -8 do bytes[#bytes + 1] = math.floor(lo / (2 ^ s)) % 256 end
+        local h0,h1,h2,h3,h4,h5,h6,h7 = 0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19
+        local w = {}
+        for chunk = 0, #bytes / 64 - 1 do
+            local base = chunk * 64
+            for i = 0, 15 do
+                local o = base + i * 4
+                w[i] = bytes[o+1] * 16777216 + bytes[o+2] * 65536 + bytes[o+3] * 256 + bytes[o+4]
+            end
+            for i = 16, 63 do
+                local a, b = w[i-15], w[i-2]
+                local s0 = bxor(rrotate(a, 7), rrotate(a, 18), rshift(a, 3))
+                local s1 = bxor(rrotate(b, 17), rrotate(b, 19), rshift(b, 10))
+                w[i] = (w[i-16] + s0 + w[i-7] + s1) % M32
+            end
+            local a,b,c,d,e,f,g,h = h0,h1,h2,h3,h4,h5,h6,h7
+            for i = 0, 63 do
+                local S1 = bxor(rrotate(e, 6), rrotate(e, 11), rrotate(e, 25))
+                local ch = bxor(band(e, f), band(bnot(e), g))
+                local t1 = (h + S1 + ch + KC[i+1] + w[i]) % M32
+                local S0 = bxor(rrotate(a, 2), rrotate(a, 13), rrotate(a, 22))
+                local maj = bxor(band(a, b), band(a, c), band(b, c))
+                local t2 = (S0 + maj) % M32
+                h = g; g = f; f = e; e = (d + t1) % M32
+                d = c; c = b; b = a; a = (t1 + t2) % M32
+            end
+            h0=(h0+a)%M32; h1=(h1+b)%M32; h2=(h2+c)%M32; h3=(h3+d)%M32
+            h4=(h4+e)%M32; h5=(h5+f)%M32; h6=(h6+g)%M32; h7=(h7+h)%M32
+        end
+        return string.format("%08x%08x%08x%08x%08x%08x%08x%08x", h0,h1,h2,h3,h4,h5,h6,h7)
+    end
+
+    -- ---------- bignum (base 2^22, 47 limbs) + Montgomery ----------
+    local B, K = 4194304, 47
+    local function hex2limbs(h)
+        local t = {}
+        for i = 1, K do t[i] = 0 end
+        for ci = 1, #h do
+            local c = tonumber(string.sub(h, ci, ci), 16) or 0
+            for i = 1, K do
+                local v = t[i] * 16 + c
+                t[i] = v % B
+                c = math.floor(v / B)
+            end
+        end
+        return t
+    end
+    local function limbs2hex(t, hexlen)
+        local w = {}
+        for i = 1, K do w[i] = t[i] end
+        local digs = {}
+        for i = 1, hexlen do
+            local rem = 0
+            for j = K, 1, -1 do
+                local v = rem * B + w[j]
+                w[j] = math.floor(v / 16)
+                rem = v % 16
+            end
+            digs[hexlen - i + 1] = string.format("%x", math.floor(rem))
+        end
+        return table.concat(digs)
+    end
+    local function cmp(a, b)
+        for i = K, 1, -1 do
+            if a[i] ~= b[i] then return (a[i] > b[i]) and 1 or -1 end
+        end
+        return 0
+    end
+    function SH.setup(nHex, r2Hex)
+        local N, R2 = hex2limbs(nHex), hex2limbs(r2Hex)
+        local n1 = N[1]
+        local inv = 1
+        for _ = 1, 6 do
+            local t = (n1 * inv) % B
+            local u = (2 - t) % B
+            inv = (inv * u) % B
+        end
+        local n0 = (B - inv) % B
+        local ONE = {}
+        for i = 1, K do ONE[i] = 0 end
+        ONE[1] = 1
+        local function mmul(a, b)
+            local t = {}
+            for i = 1, K + 2 do t[i] = 0 end
+            for i = 1, K do
+                local ai = a[i]
+                local C = 0
+                for j = 1, K do
+                    local s = t[j] + ai * b[j] + C
+                    t[j] = s % B
+                    C = math.floor(s / B)
+                end
+                local s = t[K+1] + C
+                t[K+1] = s % B
+                t[K+2] = math.floor(s / B)
+                local m = (t[1] * n0) % B
+                s = t[1] + m * N[1]
+                C = math.floor(s / B)
+                for j = 2, K do
+                    s = t[j] + m * N[j] + C
+                    t[j-1] = s % B
+                    C = math.floor(s / B)
+                end
+                s = t[K+1] + C
+                t[K] = s % B
+                C = math.floor(s / B)
+                t[K+1] = t[K+2] + C
+            end
+            local ge = (t[K+1] > 0) or (cmp(t, N) >= 0)
+            if ge then
+                local br = 0
+                for j = 1, K do
+                    local v = t[j] - N[j] - br
+                    if v < 0 then v = v + B; br = 1 else br = 0 end
+                    t[j] = v
+                end
+            end
+            local r = {}
+            for i = 1, K do r[i] = t[i] end
+            return r
+        end
+        local api = {}
+        local function emHex(msg)
+            return "0001" .. string.rep("ff", 93) .. "00" .. SH.sha256hex(msg)
+        end
+        function api.verify(msg, sigHex)
+            if type(sigHex) ~= "string" or #sigHex ~= 256 or string.find(sigHex, "[^0-9a-f]") then return false end
+            local s = hex2limbs(sigHex)
+            if cmp(s, N) >= 0 then return false end
+            local x = mmul(s, R2)
+            local r = x
+            for _ = 1, 16 do r = mmul(r, r) end
+            r = mmul(r, x)
+            r = mmul(r, ONE)
+            local want = hex2limbs(emHex(msg))
+            return cmp(r, want) == 0
+        end
+        function api.sign(msg, dHex, yieldFn)
+            local m = hex2limbs(emHex(msg))
+            local x = mmul(m, R2)
+            local r, started = nil, false
+            for ci = 1, #dHex do
+                local dg = tonumber(string.sub(dHex, ci, ci), 16) or 0
+                for bpos = 3, 0, -1 do
+                    local bit = math.floor(dg / (2 ^ bpos)) % 2
+                    if started then r = mmul(r, r) end
+                    if bit == 1 then
+                        if started then r = mmul(r, x) else r = x; started = true end
+                    end
+                end
+                if yieldFn and ci % 12 == 0 then yieldFn() end
+            end
+            r = mmul(r, ONE)
+            return limbs2hex(r, 256)
+        end
+        return api
+    end
+end
+
+    local PUB_N  = "c6987687b16423f1d2200ff5b85dbe711dd179d3a275a370c502be3bea0ef763926a9a10adc132c9fef468e9b984afde8f5e5362bc8f47ab4119fbd77af1a64133227508554ca08e1869f80dd07484293e7ad394a0412f10d18db395dc79c2e65e7b435f179d3a5d8e3170f00a50b9985c48b348f7450523e0115a338816eccd"
+    local PUB_R2 = "a6a8212e82a05fb609abedfebce1f99402701825d072f2f4f40f6db95ec6a0740759c9c0272b5be1dc172d835e0093f76f8b2bb1d3de6939a43c2c58e15271efb2d2d2dc3b4cd496c98a9702aea8c78fb53f452e736bccc0d7ccc964521e7cc9e17915b34db8a505bee16daee9df7916f43a9fc04bd23a47f77ee1e778ca2288"
+    local API = SH.setup(PUB_N, PUB_R2)
+    local VIP = S.MY_VIP_ID
+    local VIPs = tostring(VIP)
+    local myLow = lp.Name:lower()
+    local isOwnerDevice = (lp.UserId == VIP)
+    local LEGACY_BEFORE = 1796818553
+    local MARK = "~#SIG1#"
+    local FOLCAP = 250
+    local RELAY_URL = ""   -- << after deploying the Cloudflare relay, paste its https URL here (hides your real server)
+    if RELAY_URL ~= "" then S.SERVER_URL = RELAY_URL end
+    local ownerSet = {}
+    local function allow(nameLow) return math.max(FOLCAP, (ownerSet[nameLow] or 0) + 50) end
+    local function safeUrl(u)
+        if u == nil or u == "" then return true end
+        if type(u) ~= "string" or #u > 700 then return false end
+        local host = u:match("^https://([^/%?#]+)")
+        if not host or host:find("[:@]") then return false end
+        if host:match("^%d+%.%d+%.%d+%.%d+$") or host:find("[%[%]]") or host == "localhost" or not host:find("%.") then return false end
+        return true
+    end
+    local ownerD = nil
+    local ownerLow = isOwnerDevice and myLow or nil
+    local stats = { dropped = 0, renamed = 0, signed = 0, verified = 0, key = false }
+    S.SHIELD = stats
+
+    if isOwnerDevice then
+        pcall(function()
+            if S.isF("TXR_OwnerKey.txt") then
+                local raw = tostring(S.readF("TXR_OwnerKey.txt") or "")
+                local d, n = raw:match("TXRKEY1:(%x+):(%x+)")
+                if d and n and n:lower() == PUB_N:lower() then ownerD = d:lower(); stats.key = true end
+                local hook = raw:match("HOOK:(https://[^%s]+)")
+                if hook then S.DISCORD_WEBHOOK_URL = hook end
+            end
+        end)
+        if not ownerD then warn("[TXR SHIELD] Owner key file 'TXR_OwnerKey.txt' not found in your executor workspace - your owner commands will NOT be accepted by other users.") end
+    else
+        S.DISCORD_WEBHOOK_URL = ""
+        task.spawn(function()
+            for _ = 1, 4 do
+                local ok, nm = pcall(function() return Svc.Players:GetNameFromUserIdAsync(VIP) end)
+                if ok and type(nm) == "string" and nm ~= "" then ownerLow = nm:lower(); return end
+                task.wait(5)
+            end
+        end)
+    end
+
+    local function nowTs()
+        local ok, t = pcall(function() return workspace:GetServerTimeNow() end)
+        if ok and type(t) == "number" then return math.floor(t) end
+        return os.time()
+    end
+    local function signedText(ts, nameLow, base) return "TXR1|" .. tostring(ts) .. "|" .. nameLow .. "|" .. base end
+
+    local PRIV = { "^__MUTE_SET__:", "^__FOL_SET__:", "^__TAGGIVE__:", "^__TAGTAKE__:", "^__GLOWSET__:", "^__FRAMESET__:", "^__GRANTSYNC__:", "^__MACC__:" }
+    local BC = "[EMP_ANNOUNCE_" .. tostring(S.UPDATE_CAMPAIGN_ID) .. ":"
+    local function isPrivileged(msg)
+        for _, p in ipairs(PRIV) do if msg:find(p) then return true end end
+        if msg:sub(1, #BC) == BC then return true end
+        return false
+    end
+    local function epochLike(t) return t and t > 1e9 and t < 4e9 end
+    local function normTime(t)
+        t = tonumber(t)
+        if not t then return nil end
+        if t > 1e11 then t = t / 1000 end
+        return t
+    end
+
+    local vCache, vCount = {}, 0
+    local function verifyOwnerSig(nameLow, base, ts, sig)
+        if ownerLow and nameLow ~= ownerLow then return false end
+        local key = nameLow .. "|" .. ts .. "|" .. sig
+        local hit = vCache[key]
+        if hit ~= nil then return hit == base end
+        local ok, res = pcall(API.verify, signedText(ts, nameLow, base), sig)
+        if ok and res then
+            vCount = vCount + 1
+            if vCount > 500 then vCache = {}; vCount = 0 end
+            vCache[key] = base
+            stats.verified = stats.verified + 1
+            if vCount % 12 == 0 then pcall(task.wait) end
+            return true
+        end
+        return false
+    end
+
+    local seenKeys, seenN = {}, 0
+    local actTimes, tgtTimes = {}, {}
+    local function rateOk(map, key, limit, win, now)
+        local t = map[key]
+        if not t then t = {}; map[key] = t end
+        local keep = {}
+        for _, v in ipairs(t) do if now - v < win then keep[#keep + 1] = v end end
+        if #keep >= limit then map[key] = keep; return false end
+        keep[#keep + 1] = now
+        map[key] = keep
+        return true
+    end
+
+    local function warnOnce(tag, who)
+        stats.last = tag .. " / " .. tostring(who)
+        if (stats.dropped + stats.renamed) <= 5 then warn("[TXR SHIELD] blocked " .. tag .. " from '" .. tostring(who) .. "'") end
+    end
+
+    local function filterBody(body)
+        local low = body:lower()
+        local sus = low:find("~#sig1#", 1, true) or low:find(VIPs, 1, true) or low:find("__fol", 1, true)
+            or low:find("__mute_set__", 1, true) or low:find("__tag", 1, true) or low:find("__glow", 1, true)
+            or low:find("__frame", 1, true) or low:find("__grant", 1, true) or low:find("__macc__", 1, true)
+            or low:find("__msg_del__", 1, true) or low:find("emp_announce", 1, true)
+            or (ownerLow and low:find(ownerLow, 1, true))
+        if not sus then return nil end
+        local okD, arr = pcall(function() return Svc.Http:JSONDecode(body) end)
+        if not okD or type(arr) ~= "table" then return nil end
+        local out, changed = {}, false
+        local now = nowTs()
+        for _, m in ipairs(arr) do
+            local keepIt = true
+            if type(m) == "table" and type(m.msg) == "string" and type(m.user) == "string" then
+                local msg, user = m.msg, m.user
+                local nameLow = (user:match("^(.-)::") or user):lower()
+                local selfPkt = (nameLow == myLow)
+                local mt = normTime(m.time)
+                local base, ts, sig = msg:match("^(.*)~#SIG1#(%d+)#(%x+)$")
+                local verified = false
+                if base then
+                    changed = true
+                    msg = base; m.msg = base
+                    if verifyOwnerSig(nameLow, base, ts, sig) then
+                        verified = true
+                        local tsn = tonumber(ts)
+                        if mt and epochLike(mt) and tsn and math.abs(mt - tsn) > 900 then verified = false; stats.last = "replay" end
+                    end
+                end
+                if verified then
+                    local sT, sV = msg:match("^__FOL_SET__:([^|]+)|(-?%d+)")
+                    if sT then ownerSet[sT:lower()] = tonumber(sV) or 0 end
+                end
+                local isHidden = (msg:sub(1, 2) == "__") or (msg:sub(1, #BC) == BC)
+                local claimsOwner = (ownerLow and nameLow == ownerLow) or false
+                local mentionsVip = msg:find(VIPs, 1, true) ~= nil
+                local priv = isPrivileged(msg)
+                if (isHidden and (priv or mentionsVip or claimsOwner)) and not verified and not (selfPkt and isOwnerDevice) then
+                    keepIt = false; stats.dropped = stats.dropped + 1; changed = true
+                    warnOnce("forged owner packet", user)
+                elseif (not isHidden) and claimsOwner and not verified and not (selfPkt and isOwnerDevice) then
+                    local legacy = mt and epochLike(mt) and mt < LEGACY_BEFORE
+                    if not legacy then
+                        local d = user:match("^.-::(.*)$") or user
+                        m.user = "unverified_" .. nameLow .. "::" .. "[!] " .. d
+                        stats.renamed = stats.renamed + 1; changed = true
+                        warnOnce("fake owner chat", user)
+                    end
+                elseif isHidden and not verified then
+                    -- ---- non-owner abuse limits ----
+                    local pk = tostring(m.id or (tostring(m.time) .. "|" .. user .. "|" .. msg))
+                    local fresh = (not seenKeys[pk])
+                    if fresh then
+                        seenKeys[pk] = true; seenN = seenN + 1
+                        if seenN > 2500 then seenKeys = {}; seenN = 0 end
+                    end
+                    local isFresh = (not mt) or (not epochLike(mt)) or math.abs(now - mt) < 180
+                    if nameLow == "system" or not nameLow:match("^[%w_]+$") or #nameLow > 24 then
+                        keepIt = false; stats.dropped = stats.dropped + 1; changed = true
+                        warnOnce("bad sender", user)
+                    else
+                        local mnow = msg:match("^__MNOW__:(.*)$")
+                        if mnow then
+                            local f = {}
+                            for part in (mnow .. "|"):gmatch("(.-)|") do f[#f + 1] = part end
+                            local stOk = ({ pre = 1, play = 1, sync = 1, pause = 1, resume = 1, stop = 1 })[f[1] or ""]
+                            if not stOk or #msg > 1500 or not safeUrl(f[7]) or not safeUrl(f[8]) then
+                                keepIt = false; stats.dropped = stats.dropped + 1; changed = true
+                                warnOnce("unsafe music packet", user)
+                            end
+                        end
+                        local ft = keepIt and msg:match("^__FOLLOW__:([^|]+)|[01]$")
+                        if ft and fresh and isFresh then
+                            if ft:lower() == nameLow or not rateOk(actTimes, nameLow, 6, 60, now) or not rateOk(tgtTimes, ft:lower(), 30, 60, now) then
+                                keepIt = false; stats.dropped = stats.dropped + 1; changed = true
+                                warnOnce("follow spam", user)
+                            end
+                        end
+                        if keepIt then
+                            local c1, u1 = msg:match("^__FOL_RANK__:(-?%d+)|(.*)$")
+                            if c1 then
+                                local cn = tonumber(c1) or 0
+                                local lim = allow(nameLow)
+                                if cn < 0 or cn > lim then
+                                    m.msg = "__FOL_RANK__:" .. tostring(math.max(0, math.min(lim, cn))) .. "|" .. u1
+                                    changed = true; stats.renamed = stats.renamed + 1
+                                    warnOnce("fake follower count", user)
+                                end
+                            end
+                            local st, tc, ac = msg:match("^__FOL_SYNC__:([^|]+)|(-?%d+)|(-?%d+)$")
+                            if st then
+                                local t1, a1 = tonumber(tc) or 0, tonumber(ac) or 0
+                                local lt, la = allow(st:lower()) + 1, allow(nameLow) + 1
+                                if t1 < 0 or t1 > lt or a1 < 0 or a1 > la then
+                                    m.msg = "__FOL_SYNC__:" .. st .. "|" .. tostring(math.max(0, math.min(lt, t1))) .. "|" .. tostring(math.max(0, math.min(la, a1)))
+                                    changed = true; stats.renamed = stats.renamed + 1
+                                    warnOnce("fake follower sync", user)
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            if keepIt then out[#out + 1] = m end
+        end
+        if not changed then return nil end
+        local okE, enc = pcall(function() return Svc.Http:JSONEncode(out) end)
+        if okE then return enc end
+        return nil
+    end
+
+    local baseReq = S.req
+    if baseReq then
+        S.req = function(opts, ...)
+            local o = opts
+            if ownerD and type(opts) == "table" and opts.Method == "POST" and type(opts.Url) == "string"
+                and opts.Url:find("/send", 1, true) and type(opts.Body) == "string" then
+                pcall(function()
+                    local data = Svc.Http:JSONDecode(opts.Body)
+                    if type(data) == "table" and type(data.msg) == "string" and type(data.user) == "string" and not data.msg:find(MARK, 1, true) then
+                        local nm = (data.user:match("^(.-)::") or data.user):lower()
+                        if nm == myLow then
+                            local ts = nowTs()
+                            local sig = API.sign(signedText(ts, nm, data.msg), ownerD, function() task.wait() end)
+                            data.msg = data.msg .. MARK .. tostring(ts) .. "#" .. sig
+                            local nb = Svc.Http:JSONEncode(data)
+                            local no = {}
+                            for k, v in pairs(opts) do no[k] = v end
+                            no.Body = nb
+                            o = no
+                            stats.signed = stats.signed + 1
+                        end
+                    end
+                end)
+            end
+            local res = baseReq(o, ...)
+            if type(opts) == "table" and opts.Method == "GET" and type(opts.Url) == "string"
+                and opts.Url:find("/messages?since=", 1, true) and type(res) == "table"
+                and (res.StatusCode == 200 or res.Status == 200) and type(res.Body) == "string" then
+                local okF, nb = pcall(filterBody, res.Body)
+                if okF and nb then
+                    local nr = {}
+                    for k, v in pairs(res) do nr[k] = v end
+                    nr.Body = nb
+                    return nr
+                end
+            end
+            return res
+        end
+    end
+end)
+if not __okSh then warn("[TXR SHIELD] init failed: " .. tostring(__errSh)) end
+end
 -- =========================================================
 -- 🔐 HARDENED MULTI-LAYER OWNER & PACKET SECURITY GUARD
 -- =========================================================
@@ -971,6 +1422,72 @@ local function fetchPinterestBatch(searchQuery, startOffset, onComplete, tokenCh
     end)
 end
 
+-- ===== TXR KLIPY STICKER SOURCE (optional: needs a free app key from partner.klipy.com) =====
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
+pcall(function()
+    local KLIPY_KEY = ""   -- << paste your free KLIPY app key between the quotes (or put it in a file named TXR_KlipyKey.txt)
+    pcall(function()
+        if KLIPY_KEY == "" and S.isF("TXR_KlipyKey.txt") then
+            KLIPY_KEY = (tostring(S.readF("TXR_KlipyKey.txt") or ""):gsub("%s+", ""))
+        end
+    end)
+    S.KLIPY_KEY = KLIPY_KEY
+    local origFPB = fetchPinterestBatch
+    local function pickImg(item)
+        local best, bestScore
+        local function walk(t, depth)
+            if depth > 7 or type(t) ~= "table" then return end
+            for _, v in pairs(t) do
+                if type(v) == "string" and v:match("^https?://") then
+                    local base = (v:lower():match("^([^?]+)")) or v:lower()
+                    local sc = nil
+                    if base:match("%.png$") then sc = 4 elseif base:match("%.jpe?g$") then sc = 3 end
+                    if sc and (not bestScore or sc > bestScore) then best, bestScore = v, sc end
+                elseif type(v) == "table" then
+                    walk(v, depth + 1)
+                end
+            end
+        end
+        walk(item, 0)
+        return best
+    end
+    local defaults = { ["indian funny memes reaction viral"] = true, ["funny memes reaction templates viral"] = true, ["viral funny memes trending"] = true }
+    fetchPinterestBatch = function(searchQuery, startOffset, onComplete, tokenCheckFn)
+        local key = S.KLIPY_KEY
+        local ql = tostring(searchQuery or "")
+        if (not key) or key == "" or not S.req or not ql:lower():find("meme", 1, true) then
+            return origFPB(searchQuery, startOffset, onComplete, tokenCheckFn)
+        end
+        task.spawn(function()
+            local q = ql
+            if defaults[ql] then q = "" else
+                q = (q:gsub(" indian meme viral$", ""))
+                q = (q:gsub(" meme viral$", ""))
+            end
+            local page = math.floor(((tonumber(startOffset) or 1) - 1) / 36) + 1
+            local base = "https://api.klipy.com/api/v1/" .. key .. "/stickers/"
+            local url = (q == "" and (base .. "trending?") or (base .. "search?q=" .. Svc.Http:UrlEncode(q) .. "&"))
+                .. "page=" .. tostring(page) .. "&per_page=36&customer_id=" .. tostring(lp.UserId)
+            local urls, seen = {}, {}
+            local ok, res = pcall(function() return S.req({ Url = url, Method = "GET", Headers = { ["Accept"] = "application/json" } }) end)
+            if ok and res and (res.StatusCode == 200 or res.Status == 200) and res.Body then
+                local okJ, j = pcall(function() return Svc.Http:JSONDecode(res.Body) end)
+                local arr = okJ and type(j) == "table" and type(j.data) == "table" and (j.data.data or j.data) or nil
+                if type(arr) == "table" then
+                    for _, it in ipairs(arr) do
+                        local u = pickImg(it)
+                        if u and not seen[u] then seen[u] = true; urls[#urls + 1] = u end
+                    end
+                end
+            end
+            if tokenCheckFn and not tokenCheckFn() then return end
+            if #urls == 0 then
+                return origFPB(searchQuery, startOffset, onComplete, tokenCheckFn)
+            end
+            if onComplete then onComplete(urls) end
+        end)
+    end
+end)
 do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function countMapKeys(tbl)
     if type(tbl) ~= "table" then return 0 end
@@ -4513,6 +5030,41 @@ do
     local sldScroll = mk("ScrollingFrame", pSocialListDrawer, { Size = UDim2.new(1, -14, 1, -40), Position = UDim2.fromOffset(7, 36), BackgroundTransparency = 1, ScrollBarThickness = 2, ScrollBarImageColor3 = defaultPal.main, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(0, 0, 0, 0), ZIndex = 331 })
     mk("UIListLayout", sldScroll, { Padding = UDim.new(0, 6) })
 
+    -- TXR: real followers first in the followers/following drawer (fake pool accounts go last)
+    pcall(function()
+        local lay = sldScroll:FindFirstChildOfClass("UIListLayout")
+        if lay then lay.SortOrder = Enum.SortOrder.LayoutOrder end
+        local fakeSet, fakeN = {}, -1
+        local function refreshFake()
+            if fakeN == #RichAccountsPool then return end
+            fakeN = #RichAccountsPool
+            for _, a in ipairs(RichAccountsPool) do
+                if type(a) == "table" and a.user then fakeSet[tostring(a.user):lower()] = true end
+            end
+        end
+        sldScroll.ChildAdded:Connect(function(ch)
+            if not ch:IsA("Frame") then return end
+            task.defer(function()
+                if not ch.Parent then return end
+                local u
+                for _, d in ipairs(ch:GetDescendants()) do
+                    if d:IsA("TextLabel") and string.sub(d.Text, 1, 1) == "@" and #d.Text > 1 then
+                        u = string.sub(d.Text, 2):lower()
+                        break
+                    end
+                end
+                if not u then return end
+                refreshFake()
+                local tgt = (S.activeProfileUser or lp.Name):lower()
+                local fo = S.socialGraph.following[u]
+                local order = 5000
+                if fo and fo[tgt] == "REAL_CLICK" then order = 0
+                elseif u == lp.Name:lower() then order = 1
+                elseif not fakeSet[u] then order = 100 end
+                ch.LayoutOrder = order
+            end)
+        end)
+    end)
     sldClose.MouseButton1Click:Connect(function()
         Svc.Tween:Create(sldScale, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {Scale = 0}):Play()
         task.delay(0.18, function() pSocialListDrawer.Visible = false end)
@@ -11297,7 +11849,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V42 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V45 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -17424,4 +17976,338 @@ pcall(function()
             end)
         end
     end
+end)
+-- ===== TXR DESKTOP/LAPTOP INPUT FIX (mention + Enter parity with mobile) =====
+pcall(function()
+    local UIS = Svc.UIS
+    local ci = UI.chatInput
+    if not ci then return end
+    local lastEnter = 0
+    UIS.InputBegan:Connect(function(input)
+        local kc = input.KeyCode
+        if kc == Enum.KeyCode.Return or kc == Enum.KeyCode.KeypadEnter then
+            if ci:IsFocused() then lastEnter = tick() end
+        elseif kc == Enum.KeyCode.Tab and ci:IsFocused() then
+            task.defer(function()
+                local txt = (ci.Text:gsub("\t", ""))
+                local pre = txt:match("@([%w_]*)$")
+                if pre then
+                    local lowPre = pre:lower()
+                    local pick
+                    for _, info in pairs(S.activeUsersTable) do
+                        if type(info) == "table" and info.user and info.user:lower() ~= lp.Name:lower() and info.user:lower() ~= "system" then
+                            local lu = info.user:lower()
+                            if lowPre == "" or lu:sub(1, #lowPre) == lowPre or (info.disp and tostring(info.disp):lower():sub(1, #lowPre) == lowPre) then
+                                pick = info.user; break
+                            end
+                        end
+                    end
+                    if pick then
+                        txt = txt:gsub("@[%w_]*$", function() return "@" .. pick .. " " end)
+                    end
+                end
+                if ci.Text ~= txt then ci.Text = txt end
+                task.defer(function()
+                    ci.CursorPosition = #ci.Text + 1
+                    if not ci:IsFocused() then ci:CaptureFocus() end
+                end)
+            end)
+        end
+    end)
+    -- if the platform reports Enter as a plain focus loss, still send (Send has its own 0.15s double-send guard)
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
+    ci.FocusLost:Connect(function(enterPressed)
+        if (not enterPressed) and (tick() - lastEnter) < 0.25 then
+            lastEnter = 0
+            if S.sendMessageFunc then S.sendMessageFunc() end
+        end
+    end)
+    -- suggestion chips: keep typing focus after a mouse click, select on mouse-down too
+    local bar = UI.autoCompleteBar
+    local acs = bar and bar:FindFirstChildOfClass("ScrollingFrame")
+    if acs then
+        acs.ChildAdded:Connect(function(chip)
+            if not chip:IsA("TextButton") then return end
+            chip.MouseButton1Click:Connect(function()
+                task.delay(0.08, function()
+                    if ci and ci.Parent and not ci:IsFocused() then ci:CaptureFocus() end
+                end)
+            end)
+            chip.InputBegan:Connect(function(inp)
+                if inp.UserInputType == Enum.UserInputType.MouseButton1 and firesignal then
+                    pcall(firesignal, chip.MouseButton1Click)
+                end
+            end)
+        end)
+    end
+end)
+-- ===== TXR ANIMATED TITLE: decode intro + shine wave + RGB-split glitch + underline sweep =====
+pcall(function()
+    local lbl = UI.headerTitle
+    if not lbl or not lbl.Parent or UI.__txTitleAnim then return end
+    UI.__txTitleAnim = true
+
+    local TS = game:GetService("TextService")
+    local TW = Svc.Tween
+    local FONT = Enum.Font.Michroma
+    local SLATE = Color3.fromRGB(130, 150, 185)
+    local CYAN, MAGENTA = Color3.fromRGB(0, 255, 238), Color3.fromRGB(255, 40, 130)
+    local SCR = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&@*<>/\\=+"
+
+    -- glyph layout: T X R  //  R E C H A T
+    local spec = {
+        { c = "T", sz = 17, g = 1 }, { c = "X", sz = 17, g = 1 }, { c = "R", sz = 17, g = 1 }, { gap = 8 },
+        { c = "/", sz = 12, g = 2 }, { c = "/", sz = 12, g = 2 }, { gap = 8 },
+        { c = "R", sz = 12.5, g = 3, k = 1 }, { c = "E", sz = 12.5, g = 3, k = 2 }, { c = "C", sz = 12.5, g = 3, k = 3 },
+        { c = "H", sz = 12.5, g = 3, k = 4 }, { c = "A", sz = 12.5, g = 3, k = 5 }, { c = "T", sz = 12.5, g = 3, k = 6 },
+    }
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
+    local function measure(ch, sz)
+        local ok, v = pcall(function() return TS:GetTextSize(ch, sz, FONT, Vector2.new(400, 60)).X end)
+        if ok and v and v > 0 then return v end
+        return sz * 0.95
+    end
+
+    local glyphs, x = {}, 0
+    for _, s in ipairs(spec) do
+        if s.gap then
+            x = x + s.gap
+        else
+            local w = measure(s.c, s.sz)
+            s.x, s.w = x, w
+            x = x + w + ((s.g == 3) and 2.5 or 3)
+            glyphs[#glyphs + 1] = s
+        end
+    end
+    local W = math.ceil(x)
+
+    -- keep the original label for layout / theme code, but make its own text invisible
+    pcall(function()
+        local g0 = lbl:FindFirstChildOfClass("UIGradient")
+        if g0 then g0.Enabled = false end
+    end)
+    lbl.AutomaticSize = Enum.AutomaticSize.None
+    lbl.Size = UDim2.fromOffset(W + 4, 24)
+    lbl.TextTransparency = 1
+    lbl.TextStrokeTransparency = 1
+    local ul = nil
+    for _, ch in ipairs(lbl:GetChildren()) do if ch:IsA("Frame") then ul = ch break end end
+
+    local holder = Instance.new("Frame")
+    holder.Name = "TXRTitleHolder"
+    holder.BackgroundTransparency = 1
+    holder.Size = UDim2.fromScale(1, 1)
+    holder.ZIndex = 12
+    holder.Parent = lbl
+
+    local function prim() return (UI.liveText and UI.liveText.TextColor3) or Colors.Primary end
+    local function baseColor(s)
+        if s.g == 1 then return Color3.new(1, 1, 1) end
+        if s.g == 2 then return SLATE end
+        return prim():Lerp(Colors.Purple or prim(), (s.k - 1) / 5)
+    end
+
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
+    local function mkLabel(s, z, col)
+        local l = Instance.new("TextLabel")
+        l.BackgroundTransparency = 1
+        l.AnchorPoint = Vector2.new(0.5, 0.5)
+        l.Size = UDim2.fromOffset(s.w + 6, 24)
+        l.Position = UDim2.new(0, s.x + s.w / 2, 0.5, 0)
+        l.Font = FONT
+        l.TextSize = s.sz
+        l.Text = s.c
+        l.TextColor3 = col
+        l.TextXAlignment = Enum.TextXAlignment.Center
+        l.TextYAlignment = Enum.TextYAlignment.Center
+        l.ZIndex = z
+        l.Parent = holder
+        return l
+    end
+
+    for _, s in ipairs(glyphs) do
+        s.cx = s.x + s.w / 2
+        s.gC = mkLabel(s, 12, CYAN);    s.gC.TextTransparency = 1; s.gC.Name = "gC"
+        s.gM = mkLabel(s, 12, MAGENTA); s.gM.TextTransparency = 1; s.gM.Name = "gM"
+        s.l = mkLabel(s, 13, baseColor(s))
+        s.l.TextStrokeColor3 = prim()
+        s.l.TextStrokeTransparency = 0.86
+        s.sc = Instance.new("UIScale"); s.sc.Scale = 1; s.sc.Parent = s.l
+    end
+
+    local function rnd() local i = math.random(1, #SCR) return SCR:sub(i, i) end
+    local function recolor()
+        for _, s in ipairs(glyphs) do
+            s.l.TextColor3 = baseColor(s)
+            s.l.TextStrokeColor3 = prim()
+        end
+    end
+
+    local token = 0
+    local busy = false
+
+    local function visible()
+        local ok, v = pcall(function() return UI.mainFrame.Visible and UI.gui.Parent ~= nil end)
+        return ok and v
+    end
+    local function lowPerf()
+        local P = S.Perf
+        return P and (P.mode == 3 or P.mode == 4 or (P.mode == 1 and (P.escalated or 0) >= 3)) or false
+    end
+
+    -- ---------- INTRO: letters fly in, decode (scramble) and pop ----------
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
+    local function intro()
+        token = token + 1
+        local my = token
+        busy = true
+        recolor()
+        local n = #glyphs
+        local settleAt = {}
+        local t0 = os.clock()
+        for i, s in ipairs(glyphs) do
+            local dir = (math.random() < 0.5) and -1 or 1
+            s.l.Text = rnd()
+            s.l.TextTransparency = 1
+            s.l.Rotation = dir * math.random(25, 55)
+            s.l.Position = UDim2.new(0, s.cx, 0.5, dir * math.random(14, 22))
+            s.sc.Scale = 0.15
+            s.gC.TextTransparency = 1; s.gM.TextTransparency = 1
+            settleAt[i] = t0 + 0.30 + (i - 1) * 0.055 + 0.22
+            local delay = (i - 1) * 0.055
+            task.delay(delay, function()
+                if my ~= token then return end
+                local ti = TweenInfo.new(0.62, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+                TW:Create(s.l, ti, { Position = UDim2.new(0, s.cx, 0.5, 0), Rotation = 0 }):Play()
+                TW:Create(s.sc, ti, { Scale = 1 }):Play()
+                TW:Create(s.l, TweenInfo.new(0.25, Enum.EasingStyle.Quad), { TextTransparency = 0 }):Play()
+            end)
+        end
+        if ul then
+            ul.Size = UDim2.new(0, 0, 0, 2)
+            ul.BackgroundTransparency = 0.2
+        end
+        -- scramble loop
+        local done = 0
+        while done < n and my == token do
+            local now = os.clock()
+            for i, s in ipairs(glyphs) do
+                if settleAt[i] and now >= settleAt[i] then
+                    s.l.Text = s.c
+                    settleAt[i] = nil
+                    done = done + 1
+                    -- settle pop: white flash + stroke glow
+                    local bc = baseColor(s)
+                    s.l.TextColor3 = Color3.new(1, 1, 1)
+                    s.l.TextStrokeTransparency = 0.15
+                    TW:Create(s.l, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextColor3 = bc, TextStrokeTransparency = 0.86 }):Play()
+                elseif settleAt[i] then
+                    s.l.Text = rnd()
+                end
+            end
+            task.wait(0.045)
+        end
+        if my ~= token then return end
+        if ul then
+            TW:Create(ul, TweenInfo.new(0.75, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = UDim2.new(1, 0, 0, 2) }):Play()
+        end
+        busy = false
+    end
+
+    -- ---------- SHINE: a wave of light runs through the letters ----------
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
+    local function shine()
+        if busy then return end
+        local my = token
+        for i, s in ipairs(glyphs) do
+            task.delay((i - 1) * 0.06, function()
+                if my ~= token or busy then return end
+                local bc = baseColor(s)
+                TW:Create(s.l, TweenInfo.new(0.16, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
+                    TextColor3 = bc:Lerp(Color3.new(1, 1, 1), 0.9), TextStrokeTransparency = 0.35,
+                    Position = UDim2.new(0, s.cx, 0.5, -2.5),
+                }):Play()
+                task.delay(0.16, function()
+                    if my ~= token or busy then return end
+                    TW:Create(s.l, TweenInfo.new(0.38, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), {
+                        TextColor3 = bc, TextStrokeTransparency = 0.86,
+                        Position = UDim2.new(0, s.cx, 0.5, 0),
+                    }):Play()
+                end)
+            end)
+        end
+        if ul then
+            local base = ul.BackgroundTransparency
+            TW:Create(ul, TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, 0, true), { BackgroundTransparency = math.max(0, base - 0.2) }):Play()
+        end
+    end
+
+    -- ---------- GLITCH: RGB split + jitter + random characters ----------
+    local function glitch()
+        if busy then return end
+        local my = token
+        for f = 1, 9 do
+            if my ~= token or busy then break end
+            for _, s in ipairs(glyphs) do
+                if math.random() < 0.45 then
+                    local jx, jy = math.random(-2, 2), math.random(-1, 1)
+                    s.l.Position = UDim2.new(0, s.cx + jx, 0.5, jy)
+                    s.gC.Position = UDim2.new(0, s.cx - math.random(2, 3), 0.5, math.random(-1, 1))
+                    s.gM.Position = UDim2.new(0, s.cx + math.random(2, 3), 0.5, math.random(-1, 1))
+                    s.gC.TextTransparency = 0.4; s.gM.TextTransparency = 0.4
+                    local ch = (math.random() < 0.3) and rnd() or s.c
+                    s.l.Text = ch; s.gC.Text = ch; s.gM.Text = ch
+                else
+                    s.l.Position = UDim2.new(0, s.cx, 0.5, 0)
+                    s.gC.TextTransparency = 1; s.gM.TextTransparency = 1
+                    s.l.Text = s.c; s.gC.Text = s.c; s.gM.Text = s.c
+                end
+            end
+            task.wait(0.035)
+        end
+        if my ~= token then return end
+        for _, s in ipairs(glyphs) do
+            s.l.Position = UDim2.new(0, s.cx, 0.5, 0)
+            s.l.Text = s.c; s.gC.Text = s.c; s.gM.Text = s.c
+            s.gC.TextTransparency = 1; s.gM.TextTransparency = 1
+            s.gC.Position = UDim2.new(0, s.cx, 0.5, 0); s.gM.Position = UDim2.new(0, s.cx, 0.5, 0)
+        end
+    end
+
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
+    S.replayTitleAnim = function() task.spawn(intro) end
+
+    -- play on load, and again every time the window is reopened
+    task.spawn(function()
+        task.wait(0.6)
+        if visible() then intro() end
+    end)
+    pcall(function()
+        local wasVis = false
+        UI.mainFrame:GetPropertyChangedSignal("Visible"):Connect(function()
+            local v = UI.mainFrame.Visible
+            if v and not wasVis then task.defer(function() task.wait(0.25) if visible() then intro() end end) end
+            wasVis = v
+        end)
+        wasVis = UI.mainFrame.Visible
+    end)
+
+    -- idle scheduler (very cheap: wakes twice a second, animates only when the window is open)
+    task.spawn(function()
+        local nextShine, nextGlitch = os.clock() + 5, os.clock() + 11
+        while UI.gui and UI.gui.Parent and _G.TXR_ChatInstanceID == currentExecutionID do
+            task.wait(0.5)
+            if visible() and not busy and not lowPerf() then
+                local now = os.clock()
+                if now >= nextGlitch then
+                    nextGlitch = now + math.random(10, 18)
+                    nextShine = math.max(nextShine, now + 3)
+                    pcall(glitch)
+                elseif now >= nextShine then
+                    nextShine = now + math.random(5, 7)
+                    pcall(shine)
+                end
+            end
+        end
+    end)
 end)
