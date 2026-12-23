@@ -11772,7 +11772,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V47 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V48 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -12937,6 +12937,9 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
                 local feed = UI.messageFeed
                 local fps = (_G.TXR_Governor and _G.TXR_Governor.fps) or 60
                 local cap = (fps >= 45) and 320 or 200
+                local PM = S.Perf and S.Perf.mode or 0
+                local okm, kb = pcall(collectgarbage, "count")
+                if PM >= 3 or (okm and kb > 200000) then cap = math.min(cap, 150) elseif PM == 2 or (okm and kb > 120000) then cap = math.min(cap, 220) end
                 local cards = {}
                 for _, c in ipairs(feed:GetChildren()) do
                     if c:IsA("Frame") and c:GetAttribute("ChatScope") ~= nil then cards[#cards + 1] = c end
@@ -17111,10 +17114,10 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
     task.spawn(function()
         while true do
             task.wait(30)
-            if P.jan and collectgarbage("count") > 400000 then pcall(function() collectgarbage("step", 200) end) end
+            if P.jan and collectgarbage("count") > 150000 then pcall(function() collectgarbage("step", 200) end) end
             pcall(function()
                 local mem = collectgarbage("count")
-                if mem > 450000 and S.Music then
+                if mem > 200000 and S.Music then
                     if S.Music.dropCaches then S.Music.dropCaches() end
                 end
             end)
@@ -17552,29 +17555,6 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
     end
 end)
 pcall(function()
-    if S.__tweenProxy then return end
-    local real = Svc.Tween
-    if type(real) ~= "userdata" then return end
-    S.__tweenProxy = true
-    S.TweenSpeed = 0.5
-    local proxy = {}
-    setmetatable(proxy, { __index = function(_, k)
-        local v = real[k]
-        if type(v) == "function" then return function(_, ...) return v(real, ...) end end
-        return v
-    end })
-    function proxy:Create(inst, ti, props)
-        local f = S.TweenSpeed
-        if f and f < 1 and typeof(ti) == "TweenInfo" and ti.RepeatCount == 0 and ti.Time > 0.2 and ti.Time <= 1.6 then
-            local ok, nti = pcall(TweenInfo.new, math.max(0.14, ti.Time * f), ti.EasingStyle, ti.EasingDirection, ti.RepeatCount, ti.Reverses, ti.DelayTime * f)
-            if ok and nti then ti = nti end
-        end
-        return real:Create(inst, ti, props)
-    end
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
-    Svc.Tween = proxy
-end)
-pcall(function()
     local lbl = UI.headerTitle
     if not lbl or not lbl.Parent or UI.__txTitleAnim then return end
     UI.__txTitleAnim = true
@@ -17590,6 +17570,7 @@ pcall(function()
         { c = "R", sz = 12.5, g = 3, k = 1 }, { c = "E", sz = 12.5, g = 3, k = 2 }, { c = "C", sz = 12.5, g = 3, k = 3 },
         { c = "H", sz = 12.5, g = 3, k = 4 }, { c = "A", sz = 12.5, g = 3, k = 5 }, { c = "T", sz = 12.5, g = 3, k = 6 },
     }
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function measure(ch, sz)
         local ok, v = pcall(function() return TS:GetTextSize(ch, sz, FONT, Vector2.new(400, 60)).X end)
         if ok and v and v > 0 then return v end
@@ -17611,7 +17592,6 @@ pcall(function()
         local g0 = lbl:FindFirstChildOfClass("UIGradient")
         if g0 then g0.Enabled = false end
     end)
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     lbl.AutomaticSize = Enum.AutomaticSize.None
     lbl.Size = UDim2.fromOffset(W + 4, 24)
     lbl.TextTransparency = 1
@@ -17631,6 +17611,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
     halo.AnchorPoint = Vector2.new(0.5, 0.5)
     halo.Position = UDim2.fromScale(0.5, 0.5)
     halo.Size = UDim2.fromOffset(W * 1.9, 48)
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     halo.Image = (UI.coreGlow and UI.coreGlow.Image) or ""
     halo.ImageColor3 = prim0()
     halo.ImageTransparency = 0.9
@@ -17657,7 +17638,6 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         if s.g == 2 then return SLATE end
         return prim():Lerp(Colors.Purple or prim(), (s.k - 1) / 5)
     end
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function mkLabel(s, z, col)
         local l = Instance.new("TextLabel")
         l.BackgroundTransparency = 1
@@ -17674,6 +17654,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         l.Parent = holder
         return l
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     for _, s in ipairs(glyphs) do
         s.cx = s.x + s.w / 2
         s.gC = mkLabel(s, 12, CYAN);    s.gC.TextTransparency = 1; s.gC.Name = "gC"
@@ -17697,10 +17678,8 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         return ok and v
     end
     local function lowPerf()
-        local P = S.Perf
-        return P and (P.mode == 3 or P.mode == 4 or (P.mode == 1 and (P.escalated or 0) >= 3)) or false
+        return false
     end
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local loops, musicOn = {}, false
     local function stopLoops()
         for _, tw in ipairs(loops) do pcall(function() tw:Cancel() end) end
@@ -17726,6 +17705,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
             end
         end
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function intro()
         token = token + 1
         local my = token
