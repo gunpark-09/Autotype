@@ -2245,6 +2245,16 @@ local Colors = {
     InstaBlue = rgb(0, 168, 255),
     ObsidianBase = rgb(10, 13, 19), ObsidianCard = rgb(15, 19, 28)
 }
+Themes[1].Primary, Themes[1].PrimaryDark, Themes[1].Accent, Themes[1].ActiveTint = rgb(38, 226, 202), rgb(14, 142, 130), rgb(150, 108, 255), rgb(15, 33, 49)
+Themes[2].Primary, Themes[2].PrimaryDark, Themes[2].Accent, Themes[2].ActiveTint = rgb(255, 92, 120), rgb(178, 42, 72), rgb(255, 162, 74), rgb(45, 17, 29)
+Themes[3].Primary, Themes[3].PrimaryDark, Themes[3].Accent, Themes[3].ActiveTint = rgb(184, 124, 255), rgb(118, 62, 190), rgb(72, 202, 255), rgb(33, 19, 51)
+Themes[4].Primary, Themes[4].PrimaryDark, Themes[4].Accent, Themes[4].ActiveTint = rgb(245, 202, 98), rgb(176, 132, 40), rgb(255, 124, 112), rgb(45, 37, 19)
+Colors.Background, Colors.Surface, Colors.SurfaceSelf = rgb(8, 11, 21), rgb(17, 21, 36), rgb(15, 33, 53)
+Colors.SurfaceAI, Colors.SurfaceBroadcast, Colors.SurfaceHover = rgb(23, 22, 50), rgb(41, 30, 15), rgb(29, 35, 56)
+Colors.ActiveTint, Colors.Primary, Colors.PrimaryDark, Colors.Purple = Themes[1].ActiveTint, Themes[1].Primary, Themes[1].PrimaryDark, Themes[1].Accent
+Colors.Danger, Colors.Warning, Colors.Text, Colors.SubText = rgb(255, 86, 110), rgb(255, 186, 68), rgb(237, 242, 253), rgb(141, 154, 190)
+Colors.TextDark, Colors.MentionGold, Colors.MentionBg, Colors.OnlineGreen = rgb(8, 11, 20), rgb(255, 210, 100), rgb(41, 33, 17), rgb(54, 226, 150)
+Colors.InstaBlue, Colors.ObsidianBase, Colors.ObsidianCard = rgb(66, 162, 255), rgb(9, 12, 20), rgb(16, 20, 32)
 
 local BadgePresets = {
     ["AICORE"]     = { Title = sc("AI CORE"), Speed = 1.2, Colors = { csk(0, rgb(0,240,225)), csk(0.5, rgb(160,90,255)), csk(1, rgb(0,240,225)) } },
@@ -2271,6 +2281,7 @@ local BadgePresets = {
     ["PHANTOM"]    = { Title = sc("PHANTOM"), Speed = 1.15, Colors = { csk(0, rgb(10,245,160)), csk(0.5, rgb(10,210,255)), csk(1, rgb(10,245,160)) } }
 }
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local EmojiCategories = {
     { tab = "🔥", title = sc("POPULAR & HYPE"), list = "😂🤣😭💀🔥❤️💯✨👑😎🫡🗿🤝🙏🐐⚡🎉🚀💎💸😈👀🤡🧢🥀💔🥶🥵🤓👻👾🤖🎃💥💫💦💤💢💣💬" },
     { tab = "😀", title = sc("SMILEYS & FACES"), list = "😀😃😄😁😆😅😂🤣🥲🥹☺️😊😇🙂🙃😉😌😍🥰😘😗😙😚😋😛😝😜🤪🤨🧐🤓😎🥸🤩🥳😏😒😞😔😟😕🙁☹️😣😖😫😩🥺😢😭😤😠😡🤬🤯😳🥵🥶😱😨😰😥😓🤗🤔🫣🤭🫢🫡🤫🫠🤥😶😐😑😬🙄😯😦😧😮😲🥱😴🤤😪😵🤐🥴🤢🤮🤧😷🤒🤕🤑🤠😈👿👹👺🤡💩👻💀☠️👽👾🤖🎃😺😸😹😻😼😽🙀😿😾" },
@@ -2281,7 +2292,6 @@ local EmojiCategories = {
     { tab = "⚡", title = sc("SYMBOLS & WEATHER"), list = "☀️🌤️⛅🌥️☁️🌦️🌧️⛈️🌩️🌨️❄️☃️⛄🌬️💨💧💦☔☂️🌊🌫️🌪️🌈⭐🌟✨⚡☄️💥🔥🌙🪐🌍🌎🌏🌌⏰⏱️🧭🚀🛸🚁🛶⛵🚤🛥️🛳️⛴️🚢✈️🛩️🛫🛬🪂💺🛰️🚨🚓🚍🚘🚖🚡🚠🚟🚃🚋🚞🚝🚄🚅🚈🚂🚆🚇🚊🚉⬆️↗️➡️↘️⬇️↙️⬅️↖️↕️↔️↩️↪️⤴️⤵️🔃🔄🔙🔚🔛🔜🔝✅☑️✔️✖️❌❎➕➖➗➰➿〽️✳️✴️❇️‼️⁉️❓❔❕❗⭕💯🔱⚜️🔰♻️⚠️🚸⛔🚫🚳🚭🚯🚱🚷📵🔞☢️☣️" }
 }
 
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function crispText(element, overrideTransparency)
     pcall(function()
         local stroke = element:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", element)
@@ -2321,6 +2331,7 @@ local function playSFX(soundType)
     end)
 end
 
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 _G.TXR_GlobalHistoryCache = _G.TXR_GlobalHistoryCache or {}
 pcall(function()
     if #_G.TXR_GlobalHistoryCache == 0 and S.isF(S.GLOBAL_SAVE_FILE) then
@@ -2332,7 +2343,6 @@ pcall(function()
     end
 end)
 
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 local function saveGlobalMessageToDisk(userTag, cleanMsg, msgIdKey)
     for _, item in ipairs(_G.TXR_GlobalHistoryCache) do
         if item.key == msgIdKey then return end
@@ -2367,6 +2377,7 @@ end
 -- =========================================================
 UI.gui = mk("ScreenGui", targetGuiParent, { Name = "TXR_OnyxChat_" .. tostring(math.random(100000, 999999)), ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
 UI.shadow = mk("ImageLabel", UI.gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.4, 0.5), Size = UDim2.new(0, 504, 0, 418), BackgroundTransparency = 1, Image = "rbxassetid://1316045217", ImageColor3 = Color3.new(0, 0, 0), ImageTransparency = 0.24, ZIndex = 1 })
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 UI.aura = mk("ImageLabel", UI.gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.4, 0.5), Size = UDim2.new(0, 480, 0, 394), BackgroundTransparency = 1, Image = "rbxassetid://1316045217", ImageColor3 = Colors.Primary, ImageTransparency = 0.68, ZIndex = 2 })
 UI.auraScale, UI.shadowScale = mk("UIScale", UI.aura), mk("UIScale", UI.shadow)
 
@@ -2379,7 +2390,6 @@ UI.mainStroke = mk("UIStroke", UI.mainFrame, {
     Thickness = 1.45, Transparency = 0.18, Color = Colors.Primary,
     ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 })
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
 UI.strokeGrad = mk("UIGradient", UI.mainStroke, { Color = ColorSequence.new({ csk(0, Colors.Primary), csk(0.5, Colors.Purple), csk(1, Colors.Primary) }) })
 UI.mainScale = mk("UIScale", UI.mainFrame)
 
@@ -11772,7 +11782,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V49 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V50 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
