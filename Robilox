@@ -11782,7 +11782,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V51 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V52 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -17815,4 +17815,39 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
             end
         end
     end)
+end)
+pcall(function()
+    local mf = UI.mainFrame
+    if not mf or UI.__premium then return end
+    UI.__premium = true
+    for _, g in ipairs(mf:GetChildren()) do
+        if g:IsA("UIGradient") and g.Rotation == 35 then
+            g.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(21, 26, 43)),
+                ColorSequenceKeypoint.new(0.45, Color3.fromRGB(12, 15, 27)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(7, 9, 17)),
+            })
+        end
+    end
+    pcall(function()
+        UI.mainStroke.Thickness = 1.2
+        UI.mainStroke.Transparency = 0.3
+    end)
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
+    pcall(function() UI.glassSheen.BackgroundTransparency = 0.94 end)
+    pcall(function() UI.topSpecularRim.BackgroundTransparency = 0.3 end)
+    local function soften(card)
+        if not card or not card:IsA("GuiObject") then return end
+        for _, c in ipairs(card:GetChildren()) do
+            if c:IsA("UIStroke") then
+                if c.Thickness > 1.1 then c.Thickness = 1.1 end
+                if c.Transparency < 0.42 then c.Transparency = 0.42 end
+            end
+        end
+    end
+    local feed = UI.messageFeed
+    if feed then
+        for _, c in ipairs(feed:GetChildren()) do soften(c) end
+        feed.ChildAdded:Connect(function(c) task.defer(soften, c) end)
+    end
 end)
