@@ -11772,7 +11772,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V48 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V49 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -12937,9 +12937,6 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
                 local feed = UI.messageFeed
                 local fps = (_G.TXR_Governor and _G.TXR_Governor.fps) or 60
                 local cap = (fps >= 45) and 320 or 200
-                local PM = S.Perf and S.Perf.mode or 0
-                local okm, kb = pcall(collectgarbage, "count")
-                if PM >= 3 or (okm and kb > 200000) then cap = math.min(cap, 150) elseif PM == 2 or (okm and kb > 120000) then cap = math.min(cap, 220) end
                 local cards = {}
                 for _, c in ipairs(feed:GetChildren()) do
                     if c:IsA("Frame") and c:GetAttribute("ChatScope") ~= nil then cards[#cards + 1] = c end
@@ -17114,7 +17111,6 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
     task.spawn(function()
         while true do
             task.wait(30)
-            if P.jan and collectgarbage("count") > 150000 then pcall(function() collectgarbage("step", 200) end) end
             pcall(function()
                 local mem = collectgarbage("count")
                 if mem > 200000 and S.Music then
@@ -17562,27 +17558,26 @@ pcall(function()
     local TW = game:GetService("TweenService")
     local FONT = Enum.Font.Michroma
     local SLATE = Color3.fromRGB(130, 150, 185)
-    local CYAN, MAGENTA = Color3.fromRGB(0, 255, 238), Color3.fromRGB(255, 40, 130)
-    local SCR = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&@*<>/\\=+"
+    local SCR = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&@*<>/=+"
     local spec = {
         { c = "T", sz = 17, g = 1 }, { c = "X", sz = 17, g = 1 }, { c = "R", sz = 17, g = 1 }, { gap = 8 },
         { c = "/", sz = 12, g = 2 }, { c = "/", sz = 12, g = 2 }, { gap = 8 },
         { c = "R", sz = 12.5, g = 3, k = 1 }, { c = "E", sz = 12.5, g = 3, k = 2 }, { c = "C", sz = 12.5, g = 3, k = 3 },
         { c = "H", sz = 12.5, g = 3, k = 4 }, { c = "A", sz = 12.5, g = 3, k = 5 }, { c = "T", sz = 12.5, g = 3, k = 6 },
     }
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function measure(ch, sz)
         local ok, v = pcall(function() return TS:GetTextSize(ch, sz, FONT, Vector2.new(400, 60)).X end)
         if ok and v and v > 0 then return v end
         return sz * 0.95
     end
+do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local glyphs, x = {}, 0
     for _, s in ipairs(spec) do
         if s.gap then
             x = x + s.gap
         else
             local w = measure(s.c, s.sz)
-            s.x, s.w = x, w
+            s.x, s.w, s.cx = x, w, x + w / 2
             x = x + w + ((s.g == 3) and 2.5 or 3)
             glyphs[#glyphs + 1] = s
         end
@@ -17596,171 +17591,91 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
     lbl.Size = UDim2.fromOffset(W + 4, 24)
     lbl.TextTransparency = 1
     lbl.TextStrokeTransparency = 1
-    local ul = nil
+    local ul
     for _, ch in ipairs(lbl:GetChildren()) do if ch:IsA("Frame") then ul = ch break end end
     local holder = Instance.new("Frame")
-    holder.Name = "TXRTitleHolder"
     holder.BackgroundTransparency = 1
     holder.Size = UDim2.fromScale(1, 1)
     holder.ZIndex = 12
     holder.Parent = lbl
-    local function prim0() return (UI.liveText and UI.liveText.TextColor3) or Colors.Primary end
-    local halo = Instance.new("ImageLabel")
-    halo.Name = "TXRHalo"
-    halo.BackgroundTransparency = 1
-    halo.AnchorPoint = Vector2.new(0.5, 0.5)
-    halo.Position = UDim2.fromScale(0.5, 0.5)
-    halo.Size = UDim2.fromOffset(W * 1.9, 48)
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
-    halo.Image = (UI.coreGlow and UI.coreGlow.Image) or ""
-    halo.ImageColor3 = prim0()
-    halo.ImageTransparency = 0.9
-    halo.ZIndex = 11
-    halo.Parent = holder
-    local spark
-    if ul then
-        ul.ClipsDescendants = true
-        spark = Instance.new("Frame")
-        spark.Name = "TXRSpark"
-        spark.BorderSizePixel = 0
-        spark.BackgroundColor3 = Color3.new(1, 1, 1)
-        spark.Size = UDim2.new(0, 22, 1, 0)
-        spark.Position = UDim2.new(-0.3, 0, 0, 0)
-        spark.ZIndex = (ul.ZIndex or 12) + 1
-        local sg = Instance.new("UIGradient")
-        sg.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) })
-        sg.Parent = spark
-        spark.Parent = ul
-    end
     local function prim() return (UI.liveText and UI.liveText.TextColor3) or Colors.Primary end
     local function baseColor(s)
         if s.g == 1 then return Color3.new(1, 1, 1) end
         if s.g == 2 then return SLATE end
         return prim():Lerp(Colors.Purple or prim(), (s.k - 1) / 5)
     end
-    local function mkLabel(s, z, col)
+    for _, s in ipairs(glyphs) do
         local l = Instance.new("TextLabel")
         l.BackgroundTransparency = 1
         l.AnchorPoint = Vector2.new(0.5, 0.5)
         l.Size = UDim2.fromOffset(s.w + 6, 24)
-        l.Position = UDim2.new(0, s.x + s.w / 2, 0.5, 0)
+        l.Position = UDim2.new(0, s.cx, 0.5, 0)
         l.Font = FONT
         l.TextSize = s.sz
         l.Text = s.c
-        l.TextColor3 = col
-        l.TextXAlignment = Enum.TextXAlignment.Center
-        l.TextYAlignment = Enum.TextYAlignment.Center
-        l.ZIndex = z
+        l.TextColor3 = baseColor(s)
+        l.TextStrokeColor3 = prim()
+        l.TextStrokeTransparency = 0.86
+        l.ZIndex = 13
         l.Parent = holder
-        return l
+        s.l = l
+        s.sc = Instance.new("UIScale")
+        s.sc.Parent = l
     end
 do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
-    for _, s in ipairs(glyphs) do
-        s.cx = s.x + s.w / 2
-        s.gC = mkLabel(s, 12, CYAN);    s.gC.TextTransparency = 1; s.gC.Name = "gC"
-        s.gM = mkLabel(s, 12, MAGENTA); s.gM.TextTransparency = 1; s.gM.Name = "gM"
-        s.l = mkLabel(s, 13, baseColor(s))
-        s.l.TextStrokeColor3 = prim()
-        s.l.TextStrokeTransparency = 0.86
-        s.sc = Instance.new("UIScale"); s.sc.Scale = 1; s.sc.Parent = s.l
-    end
     local function rnd() local i = math.random(1, #SCR) return SCR:sub(i, i) end
-    local function recolor()
-        for _, s in ipairs(glyphs) do
-            s.l.TextColor3 = baseColor(s)
-            s.l.TextStrokeColor3 = prim()
-        end
-    end
-    local token = 0
-    local busy = false
+    local token, busy = 0, false
     local function visible()
-        local ok, v = pcall(function() return UI.mainFrame.Visible and UI.gui.Parent ~= nil end)
+        local ok, v = pcall(function() return UI.mainFrame.Visible end)
         return ok and v
     end
-    local function lowPerf()
-        return false
-    end
-    local loops, musicOn = {}, false
-    local function stopLoops()
-        for _, tw in ipairs(loops) do pcall(function() tw:Cancel() end) end
-        loops = {}
-    end
-    local function startLoops()
-        stopLoops()
-        if lowPerf() then return end
-        local function loop(inst, ti, goal) local tw = TW:Create(inst, ti, goal); loops[#loops + 1] = tw; tw:Play() end
-        if halo.Image ~= "" and not musicOn then
-            halo.ImageTransparency = 0.9
-            loop(halo, TweenInfo.new(2.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { ImageTransparency = 0.78 })
-        end
-        if spark then
-            spark.Position = UDim2.new(-0.3, 0, 0, 0)
-            loop(spark, TweenInfo.new(1.7, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1, false), { Position = UDim2.new(1.05, 0, 0, 0) })
-        end
-        local sgn = 1
-        for _, s in ipairs(glyphs) do
-            if s.g == 2 then
-                loop(s.l, TweenInfo.new(2.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = 7 * sgn })
-                sgn = -sgn
-            end
-        end
-    end
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function intro()
         token = token + 1
         local my = token
         busy = true
-        stopLoops()
-        recolor()
         local n = #glyphs
-        local settleAt = {}
         local t0 = os.clock()
+        local settle = {}
         for i, s in ipairs(glyphs) do
-            local dir = (math.random() < 0.5) and -1 or 1
+            s.l.TextColor3 = baseColor(s)
+            s.l.TextStrokeColor3 = prim()
+            local dir = (i % 2 == 0) and -1 or 1
             s.l.Text = rnd()
             s.l.TextTransparency = 1
-            s.l.Rotation = dir * math.random(25, 55)
-            s.l.Position = UDim2.new(0, s.cx, 0.5, dir * math.random(14, 22))
-            s.sc.Scale = 0.15
-            s.gC.TextTransparency = 1; s.gM.TextTransparency = 1
-            settleAt[i] = t0 + 0.30 + (i - 1) * 0.055 + 0.22
-            local delay = (i - 1) * 0.055
-            task.delay(delay, function()
+            s.l.Rotation = dir * 30
+            s.l.Position = UDim2.new(0, s.cx, 0.5, dir * 14)
+            s.sc.Scale = 0.2
+            settle[i] = t0 + 0.28 + (i - 1) * 0.05
+            task.delay((i - 1) * 0.05, function()
                 if my ~= token then return end
-                local ti = TweenInfo.new(0.62, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-                TW:Create(s.l, ti, { Position = UDim2.new(0, s.cx, 0.5, 0), Rotation = 0 }):Play()
+                local ti = TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+                TW:Create(s.l, ti, { Position = UDim2.new(0, s.cx, 0.5, 0), Rotation = 0, TextTransparency = 0 }):Play()
                 TW:Create(s.sc, ti, { Scale = 1 }):Play()
-                TW:Create(s.l, TweenInfo.new(0.25, Enum.EasingStyle.Quad), { TextTransparency = 0 }):Play()
             end)
         end
-        if ul then
-            ul.Size = UDim2.new(0, 0, 0, 2)
-            ul.BackgroundTransparency = 0.2
-        end
-        local done = 0
-        while done < n and my == token do
+        if ul then ul.Size = UDim2.new(0, 0, 0, 2) end
+        local left = n
+        while left > 0 and my == token do
             local now = os.clock()
             for i, s in ipairs(glyphs) do
-                if settleAt[i] and now >= settleAt[i] then
-                    s.l.Text = s.c
-                    settleAt[i] = nil
-                    done = done + 1
-                    local bc = baseColor(s)
-                    s.l.TextColor3 = Color3.new(1, 1, 1)
-                    s.l.TextStrokeTransparency = 0.15
-                    TW:Create(s.l, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextColor3 = bc, TextStrokeTransparency = 0.86 }):Play()
-                elseif settleAt[i] then
-                    s.l.Text = rnd()
+                local t = settle[i]
+                if t then
+                    if now >= t then
+                        s.l.Text = s.c
+                        settle[i] = nil
+                        left = left - 1
+                        s.l.TextColor3 = Color3.new(1, 1, 1)
+                        TW:Create(s.l, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { TextColor3 = baseColor(s) }):Play()
+                    else
+                        s.l.Text = rnd()
+                    end
                 end
             end
-            task.wait(0.045)
+            task.wait(0.07)
         end
         if my ~= token then return end
-        if ul then
-            TW:Create(ul, TweenInfo.new(0.75, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = UDim2.new(1, 0, 0, 2) }):Play()
-        end
+        if ul then TW:Create(ul, TweenInfo.new(0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = UDim2.new(1, 0, 0, 2) }):Play() end
         busy = false
-        startLoops()
     end
 do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function shine()
@@ -17770,113 +17685,62 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
             task.delay((i - 1) * 0.06, function()
                 if my ~= token or busy then return end
                 local bc = baseColor(s)
-                TW:Create(s.l, TweenInfo.new(0.16, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
-                    TextColor3 = bc:Lerp(Color3.new(1, 1, 1), 0.9), TextStrokeTransparency = 0.35,
-                    Position = UDim2.new(0, s.cx, 0.5, -2.5),
-                }):Play()
+                TW:Create(s.l, TweenInfo.new(0.16, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { TextColor3 = bc:Lerp(Color3.new(1, 1, 1), 0.85), Position = UDim2.new(0, s.cx, 0.5, -2) }):Play()
                 task.delay(0.16, function()
                     if my ~= token or busy then return end
-                    TW:Create(s.l, TweenInfo.new(0.38, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), {
-                        TextColor3 = bc, TextStrokeTransparency = 0.86,
-                        Position = UDim2.new(0, s.cx, 0.5, 0),
-                    }):Play()
+                    TW:Create(s.l, TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { TextColor3 = bc, Position = UDim2.new(0, s.cx, 0.5, 0) }):Play()
                 end)
             end)
-        end
-        if ul then
-            local base = ul.BackgroundTransparency
-            TW:Create(ul, TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, 0, true), { BackgroundTransparency = math.max(0, base - 0.2) }):Play()
         end
     end
     local function glitch()
         if busy then return end
         local my = token
-        for f = 1, 9 do
-            if my ~= token or busy then break end
+        for f = 1, 5 do
+            if my ~= token or busy then return end
             for _, s in ipairs(glyphs) do
-                if math.random() < 0.45 then
-                    local jx, jy = math.random(-2, 2), math.random(-1, 1)
-                    s.l.Position = UDim2.new(0, s.cx + jx, 0.5, jy)
-                    s.gC.Position = UDim2.new(0, s.cx - math.random(2, 3), 0.5, math.random(-1, 1))
-                    s.gM.Position = UDim2.new(0, s.cx + math.random(2, 3), 0.5, math.random(-1, 1))
-                    s.gC.TextTransparency = 0.4; s.gM.TextTransparency = 0.4
-                    local ch = (math.random() < 0.3) and rnd() or s.c
-                    s.l.Text = ch; s.gC.Text = ch; s.gM.Text = ch
+                if math.random() < 0.4 then
+                    s.l.Position = UDim2.new(0, s.cx + math.random(-2, 2), 0.5, math.random(-1, 1))
+                    s.l.Text = (math.random() < 0.3) and rnd() or s.c
                 else
                     s.l.Position = UDim2.new(0, s.cx, 0.5, 0)
-                    s.gC.TextTransparency = 1; s.gM.TextTransparency = 1
-                    s.l.Text = s.c; s.gC.Text = s.c; s.gM.Text = s.c
+                    s.l.Text = s.c
                 end
             end
-            task.wait(0.035)
+            task.wait(0.05)
         end
         if my ~= token then return end
         for _, s in ipairs(glyphs) do
             s.l.Position = UDim2.new(0, s.cx, 0.5, 0)
-            s.l.Text = s.c; s.gC.Text = s.c; s.gM.Text = s.c
-            s.gC.TextTransparency = 1; s.gM.TextTransparency = 1
-            s.gC.Position = UDim2.new(0, s.cx, 0.5, 0); s.gM.Position = UDim2.new(0, s.cx, 0.5, 0)
+            s.l.Text = s.c
         end
     end
-do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     S.replayTitleAnim = function() task.spawn(intro) end
     task.spawn(function()
-        task.wait(0.6)
+        task.wait(0.8)
         if visible() then intro() end
     end)
     pcall(function()
-        local wasVis = false
+        local wasVis = visible()
         UI.mainFrame:GetPropertyChangedSignal("Visible"):Connect(function()
             local v = UI.mainFrame.Visible
-            if v and not wasVis then task.defer(function() task.wait(0.25) if visible() then intro() end end) end
+            if v and not wasVis then task.delay(0.5, function() if visible() then intro() end end) end
             wasVis = v
-        end)
-        wasVis = UI.mainFrame.Visible
-    end)
-    task.defer(startLoops)
-    task.spawn(function()
-        local SSv = game:GetService("SoundService")
-        local snd
-        while UI.gui and UI.gui.Parent and _G.TXR_ChatInstanceID == currentExecutionID do
-            local playing = false
-            if visible() and not busy and not lowPerf() and halo.Image ~= "" then
-                if not snd or not snd.Parent then snd = SSv:FindFirstChild("TXR_MusicPlayer") end
-                playing = snd ~= nil and snd.IsPlaying
-            end
-            if playing then
-                if not musicOn then musicOn = true; startLoops() end
-                local lv = math.clamp((snd.PlaybackLoudness or 0) / 550, 0, 1)
-                TW:Create(halo, TweenInfo.new(0.1, Enum.EasingStyle.Linear), { ImageTransparency = 0.9 - 0.42 * lv, Size = UDim2.fromOffset(W * (1.9 + 0.35 * lv), 48 + 8 * lv) }):Play()
-                task.wait(0.1)
-            else
-                if musicOn then musicOn = false; halo.Size = UDim2.fromOffset(W * 1.9, 48); startLoops() end
-                task.wait(0.6)
-            end
-        end
-    end)
-    pcall(function()
-        local last = 0
-        UI.messageFeed.ChildAdded:Connect(function()
-            local now = os.clock()
-            if now - last < 0.5 or busy or lowPerf() or not visible() then return end
-            last = now
-            halo.ImageColor3 = Color3.new(1, 1, 1)
-            TW:Create(halo, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { ImageColor3 = prim() }):Play()
         end)
     end)
 do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     task.spawn(function()
-        local nextShine, nextGlitch = os.clock() + 5, os.clock() + 11
+        local nextShine, nextGlitch = os.clock() + 6, os.clock() + 14
         while UI.gui and UI.gui.Parent and _G.TXR_ChatInstanceID == currentExecutionID do
-            task.wait(0.5)
-            if visible() and not busy and not lowPerf() then
+            task.wait(1)
+            if visible() and not busy then
                 local now = os.clock()
                 if now >= nextGlitch then
-                    nextGlitch = now + math.random(10, 18)
-                    nextShine = math.max(nextShine, now + 3)
+                    nextGlitch = now + math.random(14, 22)
+                    nextShine = math.max(nextShine, now + 4)
                     pcall(glitch)
                 elseif now >= nextShine then
-                    nextShine = now + math.random(5, 7)
+                    nextShine = now + math.random(7, 10)
                     pcall(shine)
                 end
             end
