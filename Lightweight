@@ -1,4 +1,4 @@
--- TXR RECHAT | V54 ATELIER EDITION | targeted UI and interaction upgrade
+-- TXR RECHAT | V55 ATELIER | visual refinement and local release notes
 -- Existing wire protocol, feature names and campaign identifiers retained.
 -- =========================================================
 -- 🌐 UNIVERSAL EXECUTOR & STORAGE COMPATIBILITY SHIM
@@ -2235,7 +2235,7 @@ local Themes = {
     [2] = { Primary = rgb(255, 65, 100), PrimaryDark = rgb(175, 30, 60), Accent = rgb(255, 150, 40), ActiveTint = rgb(44, 14, 24) },
     [3] = { Primary = rgb(175, 95, 255), PrimaryDark = rgb(115, 45, 180), Accent = rgb(40, 200, 255), ActiveTint = rgb(32, 16, 48) },
     [4] = { Primary = rgb(245, 195, 65), PrimaryDark = rgb(175, 125, 25), Accent = rgb(255, 95, 95), ActiveTint = rgb(44, 34, 14) },
-    [5] = { Primary = rgb(239, 87, 111), PrimaryDark = rgb(154, 39, 67), Accent = rgb(225, 181, 119), ActiveTint = rgb(49, 22, 34) }
+    [5] = { Primary = rgb(236, 167, 126), PrimaryDark = rgb(157, 80, 71), Accent = rgb(242, 99, 130), ActiveTint = rgb(64, 29, 37) }
 }
 
 local Colors = {
@@ -2252,8 +2252,8 @@ Themes[1].Primary, Themes[1].PrimaryDark, Themes[1].Accent, Themes[1].ActiveTint
 Themes[2].Primary, Themes[2].PrimaryDark, Themes[2].Accent, Themes[2].ActiveTint = rgb(255, 92, 120), rgb(178, 42, 72), rgb(255, 162, 74), rgb(45, 17, 29)
 Themes[3].Primary, Themes[3].PrimaryDark, Themes[3].Accent, Themes[3].ActiveTint = rgb(184, 124, 255), rgb(118, 62, 190), rgb(72, 202, 255), rgb(33, 19, 51)
 Themes[4].Primary, Themes[4].PrimaryDark, Themes[4].Accent, Themes[4].ActiveTint = rgb(245, 202, 98), rgb(176, 132, 40), rgb(255, 124, 112), rgb(45, 37, 19)
-Colors.Background, Colors.Surface, Colors.SurfaceSelf = rgb(12, 10, 16), rgb(24, 20, 30), rgb(40, 22, 34)
-Colors.SurfaceAI, Colors.SurfaceBroadcast, Colors.SurfaceHover = rgb(28, 23, 43), rgb(43, 31, 22), rgb(38, 30, 43)
+Colors.Background, Colors.Surface, Colors.SurfaceSelf = rgb(19, 12, 19), rgb(39, 27, 34), rgb(64, 29, 40)
+Colors.SurfaceAI, Colors.SurfaceBroadcast, Colors.SurfaceHover = rgb(48, 32, 39), rgb(58, 38, 23), rgb(76, 48, 54)
 Colors.ActiveTint, Colors.Primary, Colors.PrimaryDark, Colors.Purple = Themes[5].ActiveTint, Themes[5].Primary, Themes[5].PrimaryDark, Themes[5].Accent
 Colors.Danger, Colors.Warning, Colors.Text, Colors.SubText = rgb(255, 86, 110), rgb(255, 186, 68), rgb(249, 240, 245), rgb(179, 164, 182)
 Colors.TextDark, Colors.MentionGold, Colors.MentionBg, Colors.OnlineGreen = rgb(8, 11, 20), rgb(255, 210, 100), rgb(41, 33, 17), rgb(54, 226, 150)
@@ -2390,7 +2390,7 @@ UI.mainFrame = mk("Frame", UI.gui, {
     Corner = UDim.new(0, 18)
 })
 UI.mainStroke = mk("UIStroke", UI.mainFrame, {
-    Thickness = 1.45, Transparency = 0.18, Color = Colors.Primary,
+    Thickness = 1.65, Transparency = 0.08, Color = rgb(255, 255, 255),
     ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 })
 UI.strokeGrad = mk("UIGradient", UI.mainStroke, { Color = ColorSequence.new({ csk(0, Colors.Primary), csk(0.5, Colors.Purple), csk(1, Colors.Primary) }) })
@@ -2409,7 +2409,7 @@ UI.mainFrame:GetPropertyChangedSignal("Position"):Connect(function()
 end)
 
 mk("UIGradient", UI.mainFrame, {
-    Color = ColorSequence.new({ csk(0, rgb(22, 30, 46)), csk(0.5, rgb(13, 18, 29)), csk(1, rgb(9, 13, 21)) }),
+    Color = ColorSequence.new({ csk(0, rgb(255, 220, 212)), csk(0.5, rgb(224, 183, 191)), csk(1, rgb(165, 130, 151)) }),
     Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.02), NumberSequenceKeypoint.new(0.5, 0.05), NumberSequenceKeypoint.new(1, 0.03) }),
     Rotation = 35
 })
@@ -3317,10 +3317,10 @@ local function buildLiveBadgeElement(parentContainer, bData, zBase, customTextSi
 
     local badgeHost = mk("Frame", parentContainer, {
         Size = UDim2.fromOffset(tagWidth, customTextSize and 15 or 18),
-        BackgroundColor3 = rgb(23, 17, 27), BackgroundTransparency = 0.12, BorderSizePixel = 0,
+        BackgroundColor3 = rgb(52, 32, 37), BackgroundTransparency = 0.04, BorderSizePixel = 0,
         ZIndex = zBase, Corner = UDim.new(0, 6)
     })
-    local pillStroke = mk("UIStroke", badgeHost, { Thickness = 1.1, Transparency = 0.25, Color = rgb(255, 255, 255), ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+    local pillStroke = mk("UIStroke", badgeHost, { Thickness = 1.5, Transparency = 0.08, Color = rgb(255, 255, 255), ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
     local strokeGradGlow = mk("UIGradient", pillStroke, { Color = badgeSeq })
 
     local badgeGlow = mk("TextLabel", badgeHost, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = titleStr, TextColor3 = rgb(255, 255, 255), TextTransparency = 0.45, Font = Enum.Font.GothamBlack, TextSize = tSz, ZIndex = zBase + 1 })
@@ -6187,9 +6187,9 @@ local function addMessageToFeed(rawUserName, msg, privateUserTarget, isPrivateSe
         Name = "CardSurface", Size = isAnyMeme and UDim2.new(1, 0, 0, hasAvatarFrame and 164 or 152) or UDim2.new(1, 0, 0, 0),
         AutomaticSize = isAnyMeme and Enum.AutomaticSize.None or Enum.AutomaticSize.Y,
         BackgroundColor3 = hasBroadcastMention and Colors.SurfaceBroadcast or (isMentioned and Colors.MentionBg or (isSystemAI and Colors.SurfaceAI or (isSelf and Colors.SurfaceSelf or Colors.Surface))),
-        BackgroundTransparency = S.isGhostMode and 0.55 or 0.21, Text = "", AutoButtonColor = false, ClipsDescendants = false, ZIndex = 10, Corner = UDim.new(0, 11)
+        BackgroundTransparency = S.isGhostMode and 0.55 or 0.08, Text = "", AutoButtonColor = false, ClipsDescendants = false, ZIndex = 10, Corner = UDim.new(0, 10)
     })
-    mk("UIGradient", card, { Color = ColorSequence.new({ csk(0, rgb(255, 255, 255)), csk(0.6, rgb(232, 240, 252)), csk(1, rgb(195, 206, 225)) }), Rotation = 25 })
+    mk("UIGradient", card, { Color = ColorSequence.new({ csk(0, rgb(255, 242, 230)), csk(0.6, rgb(242, 211, 213)), csk(1, rgb(198, 158, 177)) }), Rotation = 25 })
     mk("Frame", card, { Size = UDim2.new(1, -24, 0, 1), Position = UDim2.new(0, 12, 0, 1), BackgroundColor3 = rgb(255, 255, 255), BackgroundTransparency = 0.88, BorderSizePixel = 0, ZIndex = 11 })
 
     local cardScale = mk("UIScale", card, { Scale = 0.96 })
@@ -6293,7 +6293,7 @@ local function addMessageToFeed(rawUserName, msg, privateUserTarget, isPrivateSe
 
     local cStroke = mk("UIStroke", card, {
         Thickness = (hasBroadcastMention and 1.8) or ((isMentioned or isSystemAI) and 1.25 or 1.0),
-        Transparency = isMentioned and 0.22 or (isSystemAI and 0.42 or (isSelf and 0.45 or 0.74)),
+        Transparency = isMentioned and 0.22 or (isSystemAI and 0.18 or (isSelf and 0.20 or 0.48)),
         Color = hasBroadcastMention and Colors.MentionGold or (isMentioned and Colors.MentionGold or (isSystemAI and Colors.Purple or (isSelf and Colors.Primary or Colors.SurfaceHover))),
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     })
@@ -6378,7 +6378,7 @@ local function addMessageToFeed(rawUserName, msg, privateUserTarget, isPrivateSe
         bHost.LayoutOrder = 1
     end
 
-    local nameLbl = mk("TextLabel", topIdentityRow, { AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0), BackgroundTransparency = 1, RichText = true, Text = sanitizeXml(dispName), TextColor3 = isSystemAI and rgb(0, 235, 255) or (S.currentThemeIdx == 2 and rgb(255, 65, 100) or Colors.Primary), Font = Enum.Font.GothamBlack, TextSize = 12.5, LayoutOrder = 2, ZIndex = 13 })
+    local nameLbl = mk("TextLabel", topIdentityRow, { AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0), BackgroundTransparency = 1, RichText = true, Text = sanitizeXml(dispName), TextColor3 = isSystemAI and Colors.Purple or (S.currentThemeIdx == 2 and rgb(255, 65, 100) or Colors.Primary), Font = Enum.Font.GothamBlack, TextSize = 12.5, LayoutOrder = 2, ZIndex = 13 })
     crispText(nameLbl, 0.25)
 
     if isAdminUser or isSystemAI then
@@ -7572,12 +7572,12 @@ task.spawn(function()
                     item.textGrad.Rotation = rot; item.textGrad.Offset = Vector2.new(wave, 0)
                     item.glowGrad.Rotation = rot; item.glowGrad.Offset = Vector2.new(-wave, 0)
                     if item.strokeGradGlow and item.strokeGradGlow.Parent then item.strokeGradGlow.Rotation = (rot + 180) % 360 end
-                    if item.shineGrad and item.shineGrad.Parent then item.shineGrad.Offset = Vector2.new(((t * 0.8 * sSpeed) % 3.4) - 1.7, 0) end
+                    if item.shineGrad and item.shineGrad.Parent then item.shineGrad.Offset = Vector2.new(((t * 0.8 * sSpeed) % 2.4) - 1.2, 0) end
                     local breathPulse = (math.sin(t * 2.4 * sSpeed) + 1) / 2
                     if item.badgeGlow and item.badgeGlow.Parent then item.badgeGlow.TextTransparency = 0.42 + (breathPulse * 0.22) end
                     -- Existing custom FX retain exclusive control of their stroke.
                     if not item.fx and item.pillStroke and item.pillStroke.Parent then
-                        item.pillStroke.Transparency = 0.20 + breathPulse * 0.20
+                        item.pillStroke.Transparency = 0.06 + breathPulse * 0.20
                     end
                     if item.shineGrad and item.shineGrad.Parent then
                         item.shineGrad.Rotation = 12 + math.sin(t * 0.65 * sSpeed) * 8
@@ -8216,6 +8216,10 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         if tick() - lastAsk < 0.9 then return end
         lastAsk = tick()
         local lowRest = rest:lower()
+        if key == "ai" and (lowRest == "new?" or lowRest == "new" or lowRest == "what's new?" or lowRest == "whats new?" or lowRest == "changelog" or lowRest == "update") then
+            say("ai", "V55 Atelier: warmer crimson and champagne UI, refined chat cards, premium tag studio colors, brighter animated badge borders and metallic shine. Existing features and anti-spam settings unchanged; live FPS not verified.", scope)
+            return
+        end
         if lowRest == "agents" or lowRest == "help" or lowRest == "list" then listAgents(scope); return end
         S.__aiThink = { exp = tick() + 14, scope = scope }
         task.spawn(function()
@@ -10697,15 +10701,15 @@ local function TXR_TagEngineInit()
 
     UI.tagEngineModal = mk("Frame", UI.mainFrame, {
         Size = UDim2.fromOffset(346, 352), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-        BackgroundColor3 = rgb(10, 14, 22), BackgroundTransparency = 0.04, Visible = false, ClipsDescendants = true, ZIndex = 420,
+        BackgroundColor3 = rgb(27, 17, 23), BackgroundTransparency = 0.04, Visible = false, ClipsDescendants = true, ZIndex = 420,
         Corner = UDim.new(0, 16), Stroke = { Color = GOLD, Thickness = 1.4, Transparency = 0.2 }
     })
     local teScale = mk("UIScale", UI.tagEngineModal, { Scale = 0 })
-    mk("UIGradient", UI.tagEngineModal, { Rotation = 140, Color = ColorSequence.new({ csk(0, rgb(30, 22, 12)), csk(0.55, rgb(11, 15, 24)), csk(1, rgb(8, 10, 16)) }) })
+    mk("UIGradient", UI.tagEngineModal, { Rotation = 140, Color = ColorSequence.new({ csk(0, rgb(255, 221, 190)), csk(0.55, rgb(226, 182, 187)), csk(1, rgb(164, 113, 138)) }) })
 
     mk("TextLabel", UI.tagEngineModal, {
         Size = UDim2.new(1, -44, 0, 26), Position = UDim2.fromOffset(12, 5), BackgroundTransparency = 1,
-        Text = "🏷️ " .. sc("OWNER TAG ENGINE") .. "  •  " .. sc("60-FPS FRAMES"), TextColor3 = GOLD,
+        Text = "🏷️ " .. sc("OWNER TAG ENGINE") .. "  •  " .. sc("ATELIER V55"), TextColor3 = GOLD,
         Font = Enum.Font.GothamBlack, TextSize = 10.2, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 421
     })
     local teClose = mk("TextButton", UI.tagEngineModal, {
@@ -10755,7 +10759,7 @@ local function TXR_TagEngineInit()
     })
     mk("UIListLayout", chipsScroll, { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5) })
     local tgtBox = mk("TextBox", secTarget, {
-        Size = UDim2.new(0.70, -3, 0, 26), Position = UDim2.fromOffset(0, 44), BackgroundColor3 = rgb(17, 23, 36), Text = "",
+        Size = UDim2.new(0.70, -3, 0, 26), Position = UDim2.fromOffset(0, 44), BackgroundColor3 = rgb(47, 30, 38), Text = "",
         PlaceholderText = sc("Type any username..."), PlaceholderColor3 = Colors.SubText, TextColor3 = Color3.new(1, 1, 1),
         Font = Enum.Font.GothamBold, TextSize = 9.6, ClearTextOnFocus = false, ZIndex = 424,
         Corner = UDim.new(0, 8), Stroke = { Color = Colors.PrimaryDark, Thickness = 1, Transparency = 0.45 }
@@ -10767,7 +10771,7 @@ local function TXR_TagEngineInit()
     applySpringHover(tgtSetBtn)
 
     local secStat = section(22, 2)
-    local statPill = mk("Frame", secStat, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(15, 20, 32), ZIndex = 423, Corner = UDim.new(0, 8), Stroke = { Color = Colors.PrimaryDark, Thickness = 0.9, Transparency = 0.4 } })
+    local statPill = mk("Frame", secStat, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(42, 26, 35), ZIndex = 423, Corner = UDim.new(0, 8), Stroke = { Color = Colors.PrimaryDark, Thickness = 0.9, Transparency = 0.4 } })
     local statLbl = mk("TextLabel", statPill, {
         Size = UDim2.new(1, -14, 1, 0), Position = UDim2.fromOffset(8, 0), BackgroundTransparency = 1, Text = "",
         TextColor3 = Colors.Primary, Font = Enum.Font.GothamBlack, TextSize = 9.0, TextXAlignment = Enum.TextXAlignment.Left,
@@ -10780,9 +10784,9 @@ local function TXR_TagEngineInit()
 
     local secGrid = section(124, 4)
     local teGrid = mk("ScrollingFrame", secGrid, {
-        Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(12, 17, 27), BackgroundTransparency = 0.2, ScrollBarThickness = 2,
+        Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(32, 20, 28), BackgroundTransparency = 0.2, ScrollBarThickness = 2,
         ScrollBarImageColor3 = GOLD, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(0, 0, 0, 0), ZIndex = 423,
-        Corner = UDim.new(0, 10), Stroke = { Color = rgb(40, 48, 66), Thickness = 1, Transparency = 0.3 }
+        Corner = UDim.new(0, 10), Stroke = { Color = rgb(120, 77, 72), Thickness = 1, Transparency = 0.3 }
     })
     mk("UIPadding", teGrid, { PaddingTop = UDim.new(0, 5), PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5) })
     mk("UIGridLayout", teGrid, { CellSize = UDim2.new(0.5, -5, 0, 36), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder })
@@ -10796,7 +10800,7 @@ local function TXR_TagEngineInit()
     })
     mk("UIListLayout", durScroll, { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5) })
     local durCustomBox = mk("TextBox", secDur, {
-        Size = UDim2.new(0.62, -3, 0, 26), Position = UDim2.fromOffset(0, 44), BackgroundColor3 = rgb(17, 23, 36), Text = "",
+        Size = UDim2.new(0.62, -3, 0, 26), Position = UDim2.fromOffset(0, 44), BackgroundColor3 = rgb(47, 30, 38), Text = "",
         PlaceholderText = sc("Custom minutes (e.g. 45)"), PlaceholderColor3 = Colors.SubText, TextColor3 = Color3.new(1, 1, 1),
         Font = Enum.Font.GothamBold, TextSize = 9.4, ClearTextOnFocus = false, ZIndex = 424,
         Corner = UDim.new(0, 8), Stroke = { Color = Colors.PrimaryDark, Thickness = 1, Transparency = 0.45 }
@@ -10808,7 +10812,7 @@ local function TXR_TagEngineInit()
 
     local secPartner = section(30, 6)
     local partnerBox = mk("TextBox", secPartner, {
-        Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = rgb(17, 23, 36), Text = "",
+        Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = rgb(47, 30, 38), Text = "",
         PlaceholderText = sc("Couple frame partner username (optional)"), PlaceholderColor3 = Colors.SubText, TextColor3 = Color3.new(1, 1, 1),
         Font = Enum.Font.GothamBold, TextSize = 9.2, ClearTextOnFocus = false, ZIndex = 424,
         Corner = UDim.new(0, 8), Stroke = { Color = Colors.PrimaryDark, Thickness = 1, Transparency = 0.45 }
@@ -10851,8 +10855,8 @@ local function TXR_TagEngineInit()
         local order = 1
         local function addRow(titleTxt, rec, onRemove)
             local row = mk("Frame", secActive, {
-                Name = "ActRow", Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = rgb(16, 22, 34), LayoutOrder = order, ZIndex = 423,
-                Corner = UDim.new(0, 8), Stroke = { Color = rgb(40, 48, 66), Thickness = 0.9, Transparency = 0.3 }
+                Name = "ActRow", Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = rgb(55, 32, 41), LayoutOrder = order, ZIndex = 423,
+                Corner = UDim.new(0, 8), Stroke = { Color = rgb(120, 77, 72), Thickness = 0.9, Transparency = 0.3 }
             })
             order = order + 1
             mk("TextLabel", row, { Size = UDim2.new(0.5, 0, 1, 0), Position = UDim2.fromOffset(8, 0), BackgroundTransparency = 1, Text = titleTxt, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBlack, TextSize = 9.2, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 424 })
@@ -10908,8 +10912,8 @@ local function TXR_TagEngineInit()
                 local selected = engineSel and engineSel.kind == "frame" and engineSel.key == idx
                 local has = isFrameValid(tLow, idx)
                 local cell = mk("TextButton", teGrid, {
-                    BackgroundColor3 = selected and rgb(46, 36, 14) or rgb(16, 22, 34), Text = "", AutoButtonColor = false, LayoutOrder = idx, ZIndex = 424,
-                    Corner = UDim.new(0, 9), Stroke = { Color = selected and GOLD or rgb(40, 48, 66), Thickness = selected and 1.6 or 1, Transparency = selected and 0.05 or 0.3 }
+                    BackgroundColor3 = selected and rgb(79, 45, 32) or rgb(55, 32, 41), Text = "", AutoButtonColor = false, LayoutOrder = idx, ZIndex = 424,
+                    Corner = UDim.new(0, 9), Stroke = { Color = selected and GOLD or rgb(120, 77, 72), Thickness = selected and 1.6 or 1, Transparency = selected and 0.05 or 0.3 }
                 })
                 local sw = mk("Frame", cell, { Size = UDim2.fromOffset(26, 26), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), BackgroundTransparency = 1, ZIndex = 425, Corner = UDim.new(1, 0) })
                 local sst = mk("UIStroke", sw, { Thickness = 2.4, Color = Color3.new(1, 1, 1), ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
@@ -10932,8 +10936,8 @@ local function TXR_TagEngineInit()
                 local selected = engineSel and engineSel.kind == "glow" and engineSel.key == idx
                 local has = isGlowValid(tLow, idx)
                 local cell = mk("TextButton", teGrid, {
-                    BackgroundColor3 = selected and rgb(46, 36, 14) or rgb(16, 22, 34), Text = "", AutoButtonColor = false, LayoutOrder = idx, ZIndex = 424,
-                    Corner = UDim.new(0, 9), Stroke = { Color = selected and GOLD or rgb(40, 48, 66), Thickness = selected and 1.6 or 1, Transparency = selected and 0.05 or 0.3 }
+                    BackgroundColor3 = selected and rgb(79, 45, 32) or rgb(55, 32, 41), Text = "", AutoButtonColor = false, LayoutOrder = idx, ZIndex = 424,
+                    Corner = UDim.new(0, 9), Stroke = { Color = selected and GOLD or rgb(120, 77, 72), Thickness = selected and 1.6 or 1, Transparency = selected and 0.05 or 0.3 }
                 })
                 local sw = mk("Frame", cell, { Size = UDim2.fromOffset(26, 26), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 425, Corner = UDim.new(1, 0) })
                 mk("UIGradient", sw, { Color = gp.seq, Rotation = 45 })
@@ -10956,8 +10960,8 @@ local function TXR_TagEngineInit()
                     local selected = engineSel and engineSel.kind == "tag" and engineSel.key == key
                     local has = isTagValid(tLow, key)
                     local cell = mk("TextButton", teGrid, {
-                        BackgroundColor3 = selected and rgb(46, 36, 14) or rgb(16, 22, 34), Text = "", AutoButtonColor = false, LayoutOrder = idx, ZIndex = 424,
-                        Corner = UDim.new(0, 9), Stroke = { Color = selected and GOLD or rgb(40, 48, 66), Thickness = selected and 1.6 or 1, Transparency = selected and 0.05 or 0.3 }
+                        BackgroundColor3 = selected and rgb(79, 45, 32) or rgb(55, 32, 41), Text = "", AutoButtonColor = false, LayoutOrder = idx, ZIndex = 424,
+                        Corner = UDim.new(0, 9), Stroke = { Color = selected and GOLD or rgb(120, 77, 72), Thickness = selected and 1.6 or 1, Transparency = selected and 0.05 or 0.3 }
                     })
                     local b = buildLiveBadgeElement(cell, bData, 425)
                     b.AnchorPoint = Vector2.new(0.5, 0.5); b.Position = UDim2.fromScale(0.5, 0.5)
@@ -11833,7 +11837,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR Neural Hub V52 is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR ReChat V55 Atelier is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -17868,15 +17872,15 @@ pcall(function()
     for _, g in ipairs(mf:GetChildren()) do
         if g:IsA("UIGradient") and g.Rotation == 35 then
             g.Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, Color3.fromRGB(49, 29, 44)),
-                ColorSequenceKeypoint.new(0.45, Color3.fromRGB(25, 19, 31)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 10, 17)),
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 224, 212)),
+                ColorSequenceKeypoint.new(0.45, Color3.fromRGB(224, 183, 191)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(165, 130, 151)),
             })
         end
     end
     pcall(function()
-        UI.mainStroke.Thickness = 1.35
-        UI.mainStroke.Transparency = 0.22
+        UI.mainStroke.Thickness = 1.65
+        UI.mainStroke.Transparency = 0.08
     end)
 do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     pcall(function() UI.glassSheen.BackgroundTransparency = 0.92 end)
