@@ -1,3 +1,5 @@
+-- TXR RECHAT | V54 ATELIER EDITION | targeted UI and interaction upgrade
+-- Existing wire protocol, feature names and campaign identifiers retained.
 -- =========================================================
 -- 🌐 UNIVERSAL EXECUTOR & STORAGE COMPATIBILITY SHIM
 -- =========================================================
@@ -611,7 +613,7 @@ local S = {
     makeFolder = makefolder or function() end,
     getCustomAsset = getcustomasset or getsynasset,
     SERVER_URL = "https://robloxrechet.onrender.com",
-    DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1573276829048119307/tyJAzblu_3LU0vK-akPNwJaRTFM5aDORLYs9BxduE22fUT_LiLfli6ggqVljopH6cOsW",
+    DISCORD_WEBHOOK_URL = "", -- owner-local HOOK configuration; never embed credentials
     DISCORD_INVITE_URL = "https://discord.gg/8aE54JJ8Rp",
     DEV_CUSTOM_IMAGE = "rbxassetid://79059905046105",
     UPDATE_CAMPAIGN_ID = "EMP_V206_R1",
@@ -687,7 +689,7 @@ local S = {
     profMediaTarget = "AVATAR",
     currentSearchQuery = "",
     memeFilterCat = "ALL",
-    currentThemeIdx = 1,
+    currentThemeIdx = 5,
     currentOwnerBadge = "NONE",
     isBadgeModalOpen = false,
     isCosmeticModalOpen = false,
@@ -2232,7 +2234,8 @@ local Themes = {
     [1] = { Primary = rgb(0, 230, 195), PrimaryDark = rgb(0, 150, 130), Accent = rgb(140, 85, 255), ActiveTint = rgb(14, 34, 44) },
     [2] = { Primary = rgb(255, 65, 100), PrimaryDark = rgb(175, 30, 60), Accent = rgb(255, 150, 40), ActiveTint = rgb(44, 14, 24) },
     [3] = { Primary = rgb(175, 95, 255), PrimaryDark = rgb(115, 45, 180), Accent = rgb(40, 200, 255), ActiveTint = rgb(32, 16, 48) },
-    [4] = { Primary = rgb(245, 195, 65), PrimaryDark = rgb(175, 125, 25), Accent = rgb(255, 95, 95), ActiveTint = rgb(44, 34, 14) }
+    [4] = { Primary = rgb(245, 195, 65), PrimaryDark = rgb(175, 125, 25), Accent = rgb(255, 95, 95), ActiveTint = rgb(44, 34, 14) },
+    [5] = { Primary = rgb(239, 87, 111), PrimaryDark = rgb(154, 39, 67), Accent = rgb(225, 181, 119), ActiveTint = rgb(49, 22, 34) }
 }
 
 local Colors = {
@@ -2249,34 +2252,34 @@ Themes[1].Primary, Themes[1].PrimaryDark, Themes[1].Accent, Themes[1].ActiveTint
 Themes[2].Primary, Themes[2].PrimaryDark, Themes[2].Accent, Themes[2].ActiveTint = rgb(255, 92, 120), rgb(178, 42, 72), rgb(255, 162, 74), rgb(45, 17, 29)
 Themes[3].Primary, Themes[3].PrimaryDark, Themes[3].Accent, Themes[3].ActiveTint = rgb(184, 124, 255), rgb(118, 62, 190), rgb(72, 202, 255), rgb(33, 19, 51)
 Themes[4].Primary, Themes[4].PrimaryDark, Themes[4].Accent, Themes[4].ActiveTint = rgb(245, 202, 98), rgb(176, 132, 40), rgb(255, 124, 112), rgb(45, 37, 19)
-Colors.Background, Colors.Surface, Colors.SurfaceSelf = rgb(8, 11, 21), rgb(17, 21, 36), rgb(15, 33, 53)
-Colors.SurfaceAI, Colors.SurfaceBroadcast, Colors.SurfaceHover = rgb(21, 22, 44), rgb(40, 30, 16), rgb(28, 34, 54)
-Colors.ActiveTint, Colors.Primary, Colors.PrimaryDark, Colors.Purple = Themes[1].ActiveTint, Themes[1].Primary, Themes[1].PrimaryDark, Themes[1].Accent
-Colors.Danger, Colors.Warning, Colors.Text, Colors.SubText = rgb(255, 86, 110), rgb(255, 186, 68), rgb(237, 242, 253), rgb(141, 154, 190)
+Colors.Background, Colors.Surface, Colors.SurfaceSelf = rgb(12, 10, 16), rgb(24, 20, 30), rgb(40, 22, 34)
+Colors.SurfaceAI, Colors.SurfaceBroadcast, Colors.SurfaceHover = rgb(28, 23, 43), rgb(43, 31, 22), rgb(38, 30, 43)
+Colors.ActiveTint, Colors.Primary, Colors.PrimaryDark, Colors.Purple = Themes[5].ActiveTint, Themes[5].Primary, Themes[5].PrimaryDark, Themes[5].Accent
+Colors.Danger, Colors.Warning, Colors.Text, Colors.SubText = rgb(255, 86, 110), rgb(255, 186, 68), rgb(249, 240, 245), rgb(179, 164, 182)
 Colors.TextDark, Colors.MentionGold, Colors.MentionBg, Colors.OnlineGreen = rgb(8, 11, 20), rgb(255, 210, 100), rgb(41, 33, 17), rgb(54, 226, 150)
-Colors.InstaBlue, Colors.ObsidianBase, Colors.ObsidianCard = rgb(66, 162, 255), rgb(9, 12, 20), rgb(16, 20, 32)
+Colors.InstaBlue, Colors.ObsidianBase, Colors.ObsidianCard = rgb(66, 162, 255), rgb(12, 10, 17), rgb(24, 20, 30)
 
 local BadgePresets = {
     ["AICORE"]     = { Title = sc("AI CORE"), Speed = 1.2, Colors = { csk(0, rgb(0,240,225)), csk(0.5, rgb(160,90,255)), csk(1, rgb(0,240,225)) } },
-    ["COMGOD"]     = { Title = sc("COM GOD"), Speed = 1.32, Colors = { csk(0, rgb(255,45,95)), csk(0.25, rgb(255,215,45)), csk(0.5, rgb(255,255,205)), csk(0.75, rgb(255,145,25)), csk(1, rgb(255,45,95)) } },
-    ["CYBERICON"]  = { Title = sc("CYBER ICON"), Speed = 1.24, Colors = { csk(0, rgb(0,245,255)), csk(0.35, rgb(65,160,255)), csk(0.70, rgb(195,255,245)), csk(1, rgb(0,245,255)) } },
-    ["TITANSTAR"]  = { Title = sc("TITAN STAR"), Speed = 1.20, Colors = { csk(0, rgb(195,65,255)), csk(0.35, rgb(255,60,195)), csk(0.70, rgb(100,140,255)), csk(1, rgb(195,65,255)) } },
-    ["VIRALKING"]  = { Title = sc("VIRAL KING"), Speed = 1.25, Colors = { csk(0, rgb(255,25,80)), csk(0.50, rgb(255,130,45)), csk(1, rgb(255,25,80)) } },
-    ["NETWORKACE"] = { Title = sc("NETWORK ACE"), Speed = 1.22, Colors = { csk(0, rgb(10,255,165)), csk(0.50, rgb(15,220,255)), csk(1, rgb(10,255,165)) } },
-    ["OWNER"]      = { Title = sc("OWNER"), Speed = 1.15, Colors = { csk(0, rgb(255,50,95)), csk(0.2, rgb(255,165,40)), csk(0.4, rgb(0,240,195)), csk(0.6, rgb(55,160,255)), csk(0.8, rgb(180,70,255)), csk(1, rgb(255,50,95)) } },
+    ["COMGOD"]     = { Title = sc("COM GOD"), Speed = 1.32, Colors = { csk(0, rgb(190,44,80)), csk(0.25, rgb(251,183,67)), csk(0.5, rgb(255,248,204)), csk(0.75, rgb(255,133,61)), csk(1, rgb(190,44,80)) } },
+    ["CYBERICON"]  = { Title = sc("CYBER ICON"), Speed = 1.24, Colors = { csk(0, rgb(35,184,222)), csk(0.25, rgb(93,217,255)), csk(0.5, rgb(225,255,252)), csk(0.75, rgb(101,153,255)), csk(1, rgb(35,184,222)) } },
+    ["TITANSTAR"]  = { Title = sc("TITAN STAR"), Speed = 1.20, Colors = { csk(0, rgb(143,73,228)), csk(0.25, rgb(231,111,255)), csk(0.5, rgb(248,226,255)), csk(0.75, rgb(126,155,255)), csk(1, rgb(143,73,228)) } },
+    ["VIRALKING"]  = { Title = sc("VIRAL KING"), Speed = 1.25, Colors = { csk(0, rgb(183,40,74)), csk(0.25, rgb(255,91,115)), csk(0.5, rgb(255,218,176)), csk(0.75, rgb(255,134,76)), csk(1, rgb(183,40,74)) } },
+    ["NETWORKACE"] = { Title = sc("NETWORK ACE"), Speed = 1.22, Colors = { csk(0, rgb(31,165,128)), csk(0.25, rgb(95,241,183)), csk(0.5, rgb(223,255,246)), csk(0.75, rgb(71,208,238)), csk(1, rgb(31,165,128)) } },
+    ["OWNER"]      = { Title = sc("OWNER"), Speed = 1.15, Colors = { csk(0, rgb(154,28,58)), csk(0.17, rgb(255,95,119)), csk(0.34, rgb(255,221,151)), csk(0.5, rgb(255,249,224)), csk(0.67, rgb(118,218,236)), csk(0.83, rgb(192,126,248)), csk(1, rgb(154,28,58)) } },
     ["DADDY"]      = { Title = sc("DADDY"), Speed = 1.1, Colors = { csk(0, rgb(255,35,85)), csk(0.35, rgb(255,120,50)), csk(0.7, rgb(255,220,55)), csk(1, rgb(255,35,85)) } },
     ["TITAN"]      = { Title = sc("TITAN"), Speed = 1.15, Colors = { csk(0, rgb(0,235,255)), csk(0.35, rgb(75,165,255)), csk(0.7, rgb(160,65,255)), csk(1, rgb(0,235,255)) } },
     ["OVERLORD"]   = { Title = sc("OVERLORD"), Speed = 1.05, Colors = { csk(0, rgb(180,65,255)), csk(0.35, rgb(255,65,180)), csk(0.7, rgb(95,115,255)), csk(1, rgb(180,65,255)) } },
-    ["DEV"]        = { Title = sc("DEV"), Speed = 1.25, Colors = { csk(0, rgb(0,245,195)), csk(0.5, rgb(65,155,255)), csk(1, rgb(0,245,195)) } },
-    ["VIP"]        = { Title = sc("VIP"), Speed = 1.1, Colors = { csk(0, rgb(255,140,30)), csk(0.5, rgb(255,230,70)), csk(1, rgb(255,140,30)) } },
+    ["DEV"]        = { Title = sc("DEV"), Speed = 1.25, Colors = { csk(0, rgb(38,164,172)), csk(0.24, rgb(102,239,217)), csk(0.5, rgb(223,255,245)), csk(0.76, rgb(99,167,255)), csk(1, rgb(38,164,172)) } },
+    ["VIP"]        = { Title = sc("VIP"), Speed = 1.1, Colors = { csk(0, rgb(158,95,31)), csk(0.22, rgb(238,171,67)), csk(0.48, rgb(255,244,200)), csk(0.73, rgb(244,196,105)), csk(1, rgb(158,95,31)) } },
     ["GOD"]        = { Title = sc("GOD"), Speed = 1.2, Colors = { csk(0, rgb(255,110,175)), csk(0.25, rgb(255,230,105)), csk(0.5, rgb(95,250,190)), csk(0.75, rgb(100,190,255)), csk(1, rgb(255,110,175)) } },
     ["CYBER"]      = { Title = sc("CYBER"), Speed = 1.2, Colors = { csk(0, rgb(255,20,220)), csk(0.5, rgb(15,240,255)), csk(1, rgb(255,20,220)) } },
-    ["VOID"]       = { Title = sc("VOID"), Speed = 0.95, Colors = { csk(0, rgb(90,95,150)), csk(0.5, rgb(185,190,240)), csk(1, rgb(90,95,150)) } },
+    ["VOID"]       = { Title = sc("VOID"), Speed = 0.95, Colors = { csk(0, rgb(103,98,158)), csk(0.25, rgb(166,160,215)), csk(0.5, rgb(237,235,255)), csk(0.75, rgb(147,151,207)), csk(1, rgb(103,98,158)) } },
     ["ZENITH"]   = { Title = sc("ZENITH"), Speed = 1.15, Colors = { csk(0, rgb(0,245,215)), csk(0.5, rgb(50,180,255)), csk(1, rgb(0,245,215)) } },
     ["APEX"]       = { Title = sc("APEX"), Speed = 1.2, Colors = { csk(0, rgb(255,45,85)), csk(0.5, rgb(255,160,40)), csk(1, rgb(255,45,85)) } },
     ["LUCIFER"]    = { Title = sc("LUCIFER"), Speed = 1.2, Colors = { csk(0, rgb(255,20,40)), csk(0.5, rgb(255,95,30)), csk(1, rgb(255,20,40)) } },
-    ["SUPREME"]    = { Title = sc("SUPREME"), Speed = 1.1, Colors = { csk(0, rgb(255,215,65)), csk(0.5, rgb(255,245,165)), csk(1, rgb(255,215,65)) } },
-    ["ROYAL"]      = { Title = sc("ROYAL"), Speed = 1.0, Colors = { csk(0, rgb(225,165,35)), csk(0.4, rgb(255,230,115)), csk(0.7, rgb(255,145,40)), csk(1, rgb(225,165,35)) } },
+    ["SUPREME"]    = { Title = sc("SUPREME"), Speed = 1.1, Colors = { csk(0, rgb(176,120,43)), csk(0.25, rgb(245,194,95)), csk(0.5, rgb(255,251,214)), csk(0.75, rgb(232,166,64)), csk(1, rgb(176,120,43)) } },
+    ["ROYAL"]      = { Title = sc("ROYAL"), Speed = 1.0, Colors = { csk(0, rgb(155,94,38)), csk(0.25, rgb(237,171,72)), csk(0.5, rgb(255,240,190)), csk(0.75, rgb(255,196,98)), csk(1, rgb(155,94,38)) } },
     ["DEMON"]      = { Title = sc("DEMON"), Speed = 1.2, Colors = { csk(0, rgb(255,15,85)), csk(0.5, rgb(255,75,40)), csk(1, rgb(255,15,85)) } },
     ["PHANTOM"]    = { Title = sc("PHANTOM"), Speed = 1.15, Colors = { csk(0, rgb(10,245,160)), csk(0.5, rgb(10,210,255)), csk(1, rgb(10,245,160)) } }
 }
@@ -2803,14 +2806,12 @@ local function applySearchFilter()
         if cardWrap:IsA("GuiObject") and cardWrap.Name ~= "UIListLayout" and cardWrap.Name ~= "UIPadding" then
             local cardScope = cardWrap:GetAttribute("ChatScope")
             local tabMatch = (cardScope == S.chatMode)
-            if not tabMatch then
-                cardWrap.Visible = false
-            elseif q == "" then
-                cardWrap.Visible = true
-            else
+            local visible = tabMatch
+            if tabMatch and q ~= "" then
                 local blob = tostring(cardWrap:GetAttribute("SearchBlob") or ""):lower()
-                cardWrap.Visible = blob:find(q, 1, true) ~= nil
+                visible = blob:find(q, 1, true) ~= nil
             end
+            if cardWrap.Visible ~= visible then cardWrap.Visible = visible end
         end
     end
 end
@@ -3285,34 +3286,55 @@ UI.badgeHeaderLbl = mk("TextLabel", UI.badgeSelectorModal, { Size = UDim2.new(1,
 local bsScroll = mk("ScrollingFrame", UI.badgeSelectorModal, { Size = UDim2.new(1, -10, 1, -34), Position = UDim2.fromOffset(5, 28), BackgroundTransparency = 1, ScrollBarThickness = 2, ScrollBarImageColor3 = Colors.Primary, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(0, 0, 0, 0), ZIndex = 71 })
 mk("UIListLayout", bsScroll, { HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4) })
 
+-- V54 Atelier: bounded text metrics and weak palette cache, no additional render connections.
+S.__atelierBadgeMetrics = { count = 0, entries = {} }
+S.__atelierBadgeSequences = setmetatable({}, { __mode = "k" })
 local function buildLiveBadgeElement(parentContainer, bData, zBase, customTextSize)
     local tSz = customTextSize or 10.5
     local titleStr = tostring(bData.Title or "TAG")
     local tagWidth = (#titleStr * (tSz * 0.58)) + 16
-    pcall(function()
-        local measured = Svc.Text:GetTextSize(titleStr, tSz, Enum.Font.GothamBlack, Vector2.new(500, 24)).X
-        if measured and measured > 0 then tagWidth = measured + 14 end
-    end)
+    local metrics = S.__atelierBadgeMetrics
+    local metricKey = tostring(tSz) .. ":" .. titleStr
+    local cachedWidth = metrics.entries[metricKey]
+    if cachedWidth then
+        tagWidth = cachedWidth
+    else
+        pcall(function()
+            local measured = Svc.Text:GetTextSize(titleStr, tSz, Enum.Font.GothamBlack, Vector2.new(500, 24)).X
+            if measured and measured > 0 then
+                tagWidth = measured + 14
+                if metrics.count >= 256 then metrics.entries = {}; metrics.count = 0 end
+                metrics.entries[metricKey] = tagWidth
+                metrics.count = metrics.count + 1
+            end
+        end)
+    end
+    local badgeSeq = S.__atelierBadgeSequences[bData.Colors]
+    if not badgeSeq then
+        badgeSeq = ColorSequence.new(bData.Colors)
+        S.__atelierBadgeSequences[bData.Colors] = badgeSeq
+    end
 
     local badgeHost = mk("Frame", parentContainer, {
         Size = UDim2.fromOffset(tagWidth, customTextSize and 15 or 18),
-        BackgroundColor3 = rgb(9, 13, 22), BackgroundTransparency = 0.22, BorderSizePixel = 0,
-        ZIndex = zBase, Corner = UDim.new(0, 5)
+        BackgroundColor3 = rgb(23, 17, 27), BackgroundTransparency = 0.12, BorderSizePixel = 0,
+        ZIndex = zBase, Corner = UDim.new(0, 6)
     })
     local pillStroke = mk("UIStroke", badgeHost, { Thickness = 1.1, Transparency = 0.25, Color = rgb(255, 255, 255), ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
-    local strokeGradGlow = mk("UIGradient", pillStroke, { Color = ColorSequence.new(bData.Colors) })
+    local strokeGradGlow = mk("UIGradient", pillStroke, { Color = badgeSeq })
 
     local badgeGlow = mk("TextLabel", badgeHost, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = titleStr, TextColor3 = rgb(255, 255, 255), TextTransparency = 0.45, Font = Enum.Font.GothamBlack, TextSize = tSz, ZIndex = zBase + 1 })
     local badgeLabel = mk("TextLabel", badgeHost, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = titleStr, TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBlack, TextSize = tSz, ZIndex = zBase + 2 })
     local badgeShine = mk("TextLabel", badgeHost, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = titleStr, TextColor3 = rgb(255, 255, 255), Font = Enum.Font.GothamBlack, TextSize = tSz, ZIndex = zBase + 3 })
 
     local shineGrad = mk("UIGradient", badgeShine, { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0.0, 1), NumberSequenceKeypoint.new(0.44, 1), NumberSequenceKeypoint.new(0.5, 0.04), NumberSequenceKeypoint.new(0.56, 1), NumberSequenceKeypoint.new(1.0, 1) }) })
-    local textGrad = mk("UIGradient", badgeLabel, { Color = ColorSequence.new(bData.Colors) })
-    local glowGrad = mk("UIGradient", badgeGlow, { Color = ColorSequence.new(bData.Colors) })
+    local textGrad = mk("UIGradient", badgeLabel, { Color = badgeSeq })
+    local glowGrad = mk("UIGradient", badgeGlow, { Color = badgeSeq })
 
     table.insert(S.activeBadgesList, {
         textGrad = textGrad, glowGrad = glowGrad, strokeGradGlow = strokeGradGlow,
         shineGrad = shineGrad, badgeGlow = badgeGlow,
+        pillStroke = pillStroke, fx = bData.Fx,
         speed = bData.Speed or 1.15
     })
     return badgeHost
@@ -7403,7 +7425,9 @@ local function makeDraggable(frame, handlesList, ghostAura, isOrb)
     for _, handle in ipairs(handlesList) do
         handle.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                if dragging then return end
                 dragging, activeDragInput, dragStart, startPos, targetPos = true, input, input.Position, frame.Position, frame.Position
+                if not isOrb then S.__atelierMainDragging = true end
                 lastInputPos, velocity = Vector2.new(input.Position.X, input.Position.Y), Vector2.new(0, 0)
                 if not isOrb then Svc.Tween:Create(UI.dragPill, TweenInfo.new(0.2), {Size = UDim2.fromOffset(60, 4), BackgroundTransparency = 0.12}):Play()
                 else S.isDraggingOrb, S.dragThresholdMet = true, false end
@@ -7419,16 +7443,18 @@ local function makeDraggable(frame, handlesList, ghostAura, isOrb)
                             frame.Position = frame.Position:Lerp(targetPos, math.clamp(dt * 16, 0, 1))
                         else
                             dragLoop:Disconnect(); dragLoop = nil
+                            if not isOrb then S.__atelierMainDragging = false end
                         end
                     end
-                    if ghostAura then ghostAura.Position = frame.Position; UI.shadow.Position = frame.Position end
+                    -- Main frame Position signal already moves the aura and shadow.
+                    if ghostAura and frame ~= UI.mainFrame then ghostAura.Position = frame.Position; UI.shadow.Position = frame.Position end
                 end)
             end
         end)
     end
 
     Svc.UIS.InputEnded:Connect(function(input)
-        if input == activeDragInput or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        if dragging and (input == activeDragInput or (activeDragInput and activeDragInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1)) then
             dragging, activeDragInput = false, nil
             if not isOrb then Svc.Tween:Create(UI.dragPill, TweenInfo.new(0.25), {Size = UDim2.fromOffset(40, 3), BackgroundTransparency = 0.55}):Play()
             else S.isDraggingOrb, S.orbHovered = false, false end
@@ -7549,6 +7575,13 @@ task.spawn(function()
                     if item.shineGrad and item.shineGrad.Parent then item.shineGrad.Offset = Vector2.new(((t * 0.8 * sSpeed) % 3.4) - 1.7, 0) end
                     local breathPulse = (math.sin(t * 2.4 * sSpeed) + 1) / 2
                     if item.badgeGlow and item.badgeGlow.Parent then item.badgeGlow.TextTransparency = 0.42 + (breathPulse * 0.22) end
+                    -- Existing custom FX retain exclusive control of their stroke.
+                    if not item.fx and item.pillStroke and item.pillStroke.Parent then
+                        item.pillStroke.Transparency = 0.20 + breathPulse * 0.20
+                    end
+                    if item.shineGrad and item.shineGrad.Parent then
+                        item.shineGrad.Rotation = 12 + math.sin(t * 0.65 * sSpeed) * 8
+                    end
                 else
                     table.remove(S.activeBadgesList, i)
                 end
@@ -17799,7 +17832,7 @@ pcall(function()
     end
 do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
     local function clamp()
-        if typing() or not lost() then return end
+        if S.__atelierMainDragging or typing() or not lost() then return end
         local mf = UI.mainFrame
         local p = mf.Position
         local cam = workspace.CurrentCamera
@@ -17819,7 +17852,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
                 heal.parent = heal.parent + 1
             end
             if UI.gui.Enabled == false then UI.gui.Enabled = true end
-            if not typing() and lost() then
+            if not S.__atelierMainDragging and not typing() and lost() then
                 strikes = strikes + 1
                 if strikes >= 3 then strikes = 0 pcall(clamp) end
             else
@@ -17835,19 +17868,19 @@ pcall(function()
     for _, g in ipairs(mf:GetChildren()) do
         if g:IsA("UIGradient") and g.Rotation == 35 then
             g.Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, Color3.fromRGB(21, 26, 43)),
-                ColorSequenceKeypoint.new(0.45, Color3.fromRGB(12, 15, 27)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(7, 9, 17)),
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(49, 29, 44)),
+                ColorSequenceKeypoint.new(0.45, Color3.fromRGB(25, 19, 31)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 10, 17)),
             })
         end
     end
     pcall(function()
-        UI.mainStroke.Thickness = 1.2
-        UI.mainStroke.Transparency = 0.3
+        UI.mainStroke.Thickness = 1.35
+        UI.mainStroke.Transparency = 0.22
     end)
 do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
-    pcall(function() UI.glassSheen.BackgroundTransparency = 0.94 end)
-    pcall(function() UI.topSpecularRim.BackgroundTransparency = 0.3 end)
+    pcall(function() UI.glassSheen.BackgroundTransparency = 0.92 end)
+    pcall(function() UI.topSpecularRim.BackgroundTransparency = 0.23 end)
     local function soften(card)
         if not card or not card:IsA("GuiObject") then return end
         for _, c in ipairs(card:GetChildren()) do
