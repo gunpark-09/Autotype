@@ -1,4 +1,4 @@
--- TXR RECHAT | V57 SAPPHIRE GLASS | icy cyan and glass polish
+-- TXR RECHAT | V58 CLASSIC UI | advanced tag motion
 -- Existing wire protocol, feature names and campaign identifiers retained.
 -- =========================================================
 -- 🌐 UNIVERSAL EXECUTOR & STORAGE COMPATIBILITY SHIM
@@ -2234,8 +2234,7 @@ local Themes = {
     [1] = { Primary = rgb(0, 230, 195), PrimaryDark = rgb(0, 150, 130), Accent = rgb(140, 85, 255), ActiveTint = rgb(14, 34, 44) },
     [2] = { Primary = rgb(255, 65, 100), PrimaryDark = rgb(175, 30, 60), Accent = rgb(255, 150, 40), ActiveTint = rgb(44, 14, 24) },
     [3] = { Primary = rgb(175, 95, 255), PrimaryDark = rgb(115, 45, 180), Accent = rgb(40, 200, 255), ActiveTint = rgb(32, 16, 48) },
-    [4] = { Primary = rgb(245, 195, 65), PrimaryDark = rgb(175, 125, 25), Accent = rgb(255, 95, 95), ActiveTint = rgb(44, 34, 14) },
-    [5] = { Primary = rgb(236, 167, 126), PrimaryDark = rgb(157, 80, 71), Accent = rgb(242, 99, 130), ActiveTint = rgb(64, 29, 37) }
+    [4] = { Primary = rgb(245, 195, 65), PrimaryDark = rgb(175, 125, 25), Accent = rgb(255, 95, 95), ActiveTint = rgb(44, 34, 14) }
 }
 
 local Colors = {
@@ -2248,38 +2247,38 @@ local Colors = {
     InstaBlue = rgb(0, 168, 255),
     ObsidianBase = rgb(10, 13, 19), ObsidianCard = rgb(15, 19, 28)
 }
-Themes[1].Primary, Themes[1].PrimaryDark, Themes[1].Accent, Themes[1].ActiveTint = rgb(163, 247, 255), rgb(54, 163, 190), rgb(147, 191, 250), rgb(22, 44, 59)
+Themes[1].Primary, Themes[1].PrimaryDark, Themes[1].Accent, Themes[1].ActiveTint = rgb(46, 218, 198), rgb(16, 138, 128), rgb(146, 114, 245), rgb(15, 33, 49)
 Themes[2].Primary, Themes[2].PrimaryDark, Themes[2].Accent, Themes[2].ActiveTint = rgb(255, 92, 120), rgb(178, 42, 72), rgb(255, 162, 74), rgb(45, 17, 29)
 Themes[3].Primary, Themes[3].PrimaryDark, Themes[3].Accent, Themes[3].ActiveTint = rgb(184, 124, 255), rgb(118, 62, 190), rgb(72, 202, 255), rgb(33, 19, 51)
 Themes[4].Primary, Themes[4].PrimaryDark, Themes[4].Accent, Themes[4].ActiveTint = rgb(245, 202, 98), rgb(176, 132, 40), rgb(255, 124, 112), rgb(45, 37, 19)
-Colors.Background, Colors.Surface, Colors.SurfaceSelf = rgb(10, 19, 29), rgb(22, 39, 54), rgb(23, 47, 63)
-Colors.SurfaceAI, Colors.SurfaceBroadcast, Colors.SurfaceHover = rgb(25, 36, 55), rgb(40, 33, 22), rgb(36, 55, 70)
+Colors.Background, Colors.Surface, Colors.SurfaceSelf = rgb(8, 11, 21), rgb(17, 21, 36), rgb(15, 33, 53)
+Colors.SurfaceAI, Colors.SurfaceBroadcast, Colors.SurfaceHover = rgb(21, 22, 44), rgb(40, 30, 16), rgb(28, 34, 54)
 Colors.ActiveTint, Colors.Primary, Colors.PrimaryDark, Colors.Purple = Themes[1].ActiveTint, Themes[1].Primary, Themes[1].PrimaryDark, Themes[1].Accent
-Colors.Danger, Colors.Warning, Colors.Text, Colors.SubText = rgb(255, 86, 110), rgb(255, 186, 68), rgb(236, 252, 255), rgb(170, 193, 211)
+Colors.Danger, Colors.Warning, Colors.Text, Colors.SubText = rgb(255, 86, 110), rgb(255, 186, 68), rgb(237, 242, 253), rgb(141, 154, 190)
 Colors.TextDark, Colors.MentionGold, Colors.MentionBg, Colors.OnlineGreen = rgb(8, 11, 20), rgb(255, 210, 100), rgb(41, 33, 17), rgb(54, 226, 150)
-Colors.InstaBlue, Colors.ObsidianBase, Colors.ObsidianCard = rgb(66, 162, 255), rgb(10, 16, 24), rgb(17, 25, 36)
+Colors.InstaBlue, Colors.ObsidianBase, Colors.ObsidianCard = rgb(66, 162, 255), rgb(9, 12, 20), rgb(16, 20, 32)
 
 local BadgePresets = {
     ["AICORE"]     = { Title = sc("AI CORE"), Speed = 1.2, Colors = { csk(0, rgb(0,240,225)), csk(0.5, rgb(160,90,255)), csk(1, rgb(0,240,225)) } },
-    ["COMGOD"]     = { Title = sc("COM GOD"), Speed = 1.32, Colors = { csk(0, rgb(190,44,80)), csk(0.25, rgb(251,183,67)), csk(0.5, rgb(255,248,204)), csk(0.75, rgb(255,133,61)), csk(1, rgb(190,44,80)) } },
-    ["CYBERICON"]  = { Title = sc("CYBER ICON"), Speed = 1.24, Colors = { csk(0, rgb(35,184,222)), csk(0.25, rgb(93,217,255)), csk(0.5, rgb(225,255,252)), csk(0.75, rgb(101,153,255)), csk(1, rgb(35,184,222)) } },
-    ["TITANSTAR"]  = { Title = sc("TITAN STAR"), Speed = 1.20, Colors = { csk(0, rgb(143,73,228)), csk(0.25, rgb(231,111,255)), csk(0.5, rgb(248,226,255)), csk(0.75, rgb(126,155,255)), csk(1, rgb(143,73,228)) } },
-    ["VIRALKING"]  = { Title = sc("VIRAL KING"), Speed = 1.25, Colors = { csk(0, rgb(183,40,74)), csk(0.25, rgb(255,91,115)), csk(0.5, rgb(255,218,176)), csk(0.75, rgb(255,134,76)), csk(1, rgb(183,40,74)) } },
-    ["NETWORKACE"] = { Title = sc("NETWORK ACE"), Speed = 1.22, Colors = { csk(0, rgb(31,165,128)), csk(0.25, rgb(95,241,183)), csk(0.5, rgb(223,255,246)), csk(0.75, rgb(71,208,238)), csk(1, rgb(31,165,128)) } },
-    ["OWNER"]      = { Title = sc("OWNER"), Speed = 1.15, Colors = { csk(0, rgb(154,28,58)), csk(0.17, rgb(255,95,119)), csk(0.34, rgb(255,221,151)), csk(0.5, rgb(255,249,224)), csk(0.67, rgb(118,218,236)), csk(0.83, rgb(192,126,248)), csk(1, rgb(154,28,58)) } },
+    ["COMGOD"]     = { Title = sc("COM GOD"), Speed = 1.32, Colors = { csk(0, rgb(255,45,95)), csk(0.25, rgb(255,215,45)), csk(0.5, rgb(255,255,205)), csk(0.75, rgb(255,145,25)), csk(1, rgb(255,45,95)) } },
+    ["CYBERICON"]  = { Title = sc("CYBER ICON"), Speed = 1.24, Colors = { csk(0, rgb(0,245,255)), csk(0.35, rgb(65,160,255)), csk(0.70, rgb(195,255,245)), csk(1, rgb(0,245,255)) } },
+    ["TITANSTAR"]  = { Title = sc("TITAN STAR"), Speed = 1.20, Colors = { csk(0, rgb(195,65,255)), csk(0.35, rgb(255,60,195)), csk(0.70, rgb(100,140,255)), csk(1, rgb(195,65,255)) } },
+    ["VIRALKING"]  = { Title = sc("VIRAL KING"), Speed = 1.25, Colors = { csk(0, rgb(255,25,80)), csk(0.50, rgb(255,130,45)), csk(1, rgb(255,25,80)) } },
+    ["NETWORKACE"] = { Title = sc("NETWORK ACE"), Speed = 1.22, Colors = { csk(0, rgb(10,255,165)), csk(0.50, rgb(15,220,255)), csk(1, rgb(10,255,165)) } },
+    ["OWNER"]      = { Title = sc("OWNER"), Speed = 1.15, Colors = { csk(0, rgb(255,50,95)), csk(0.2, rgb(255,165,40)), csk(0.4, rgb(0,240,195)), csk(0.6, rgb(55,160,255)), csk(0.8, rgb(180,70,255)), csk(1, rgb(255,50,95)) } },
     ["DADDY"]      = { Title = sc("DADDY"), Speed = 1.1, Colors = { csk(0, rgb(255,35,85)), csk(0.35, rgb(255,120,50)), csk(0.7, rgb(255,220,55)), csk(1, rgb(255,35,85)) } },
     ["TITAN"]      = { Title = sc("TITAN"), Speed = 1.15, Colors = { csk(0, rgb(0,235,255)), csk(0.35, rgb(75,165,255)), csk(0.7, rgb(160,65,255)), csk(1, rgb(0,235,255)) } },
     ["OVERLORD"]   = { Title = sc("OVERLORD"), Speed = 1.05, Colors = { csk(0, rgb(180,65,255)), csk(0.35, rgb(255,65,180)), csk(0.7, rgb(95,115,255)), csk(1, rgb(180,65,255)) } },
-    ["DEV"]        = { Title = sc("DEV"), Speed = 1.25, Colors = { csk(0, rgb(38,164,172)), csk(0.24, rgb(102,239,217)), csk(0.5, rgb(223,255,245)), csk(0.76, rgb(99,167,255)), csk(1, rgb(38,164,172)) } },
-    ["VIP"]        = { Title = sc("VIP"), Speed = 1.1, Colors = { csk(0, rgb(158,95,31)), csk(0.22, rgb(238,171,67)), csk(0.48, rgb(255,244,200)), csk(0.73, rgb(244,196,105)), csk(1, rgb(158,95,31)) } },
+    ["DEV"]        = { Title = sc("DEV"), Speed = 1.25, Colors = { csk(0, rgb(0,245,195)), csk(0.5, rgb(65,155,255)), csk(1, rgb(0,245,195)) } },
+    ["VIP"]        = { Title = sc("VIP"), Speed = 1.1, Colors = { csk(0, rgb(255,140,30)), csk(0.5, rgb(255,230,70)), csk(1, rgb(255,140,30)) } },
     ["GOD"]        = { Title = sc("GOD"), Speed = 1.2, Colors = { csk(0, rgb(255,110,175)), csk(0.25, rgb(255,230,105)), csk(0.5, rgb(95,250,190)), csk(0.75, rgb(100,190,255)), csk(1, rgb(255,110,175)) } },
     ["CYBER"]      = { Title = sc("CYBER"), Speed = 1.2, Colors = { csk(0, rgb(255,20,220)), csk(0.5, rgb(15,240,255)), csk(1, rgb(255,20,220)) } },
-    ["VOID"]       = { Title = sc("VOID"), Speed = 0.95, Colors = { csk(0, rgb(103,98,158)), csk(0.25, rgb(166,160,215)), csk(0.5, rgb(237,235,255)), csk(0.75, rgb(147,151,207)), csk(1, rgb(103,98,158)) } },
+    ["VOID"]       = { Title = sc("VOID"), Speed = 0.95, Colors = { csk(0, rgb(90,95,150)), csk(0.5, rgb(185,190,240)), csk(1, rgb(90,95,150)) } },
     ["ZENITH"]   = { Title = sc("ZENITH"), Speed = 1.15, Colors = { csk(0, rgb(0,245,215)), csk(0.5, rgb(50,180,255)), csk(1, rgb(0,245,215)) } },
     ["APEX"]       = { Title = sc("APEX"), Speed = 1.2, Colors = { csk(0, rgb(255,45,85)), csk(0.5, rgb(255,160,40)), csk(1, rgb(255,45,85)) } },
     ["LUCIFER"]    = { Title = sc("LUCIFER"), Speed = 1.2, Colors = { csk(0, rgb(255,20,40)), csk(0.5, rgb(255,95,30)), csk(1, rgb(255,20,40)) } },
-    ["SUPREME"]    = { Title = sc("SUPREME"), Speed = 1.1, Colors = { csk(0, rgb(176,120,43)), csk(0.25, rgb(245,194,95)), csk(0.5, rgb(255,251,214)), csk(0.75, rgb(232,166,64)), csk(1, rgb(176,120,43)) } },
-    ["ROYAL"]      = { Title = sc("ROYAL"), Speed = 1.0, Colors = { csk(0, rgb(155,94,38)), csk(0.25, rgb(237,171,72)), csk(0.5, rgb(255,240,190)), csk(0.75, rgb(255,196,98)), csk(1, rgb(155,94,38)) } },
+    ["SUPREME"]    = { Title = sc("SUPREME"), Speed = 1.1, Colors = { csk(0, rgb(255,215,65)), csk(0.5, rgb(255,245,165)), csk(1, rgb(255,215,65)) } },
+    ["ROYAL"]      = { Title = sc("ROYAL"), Speed = 1.0, Colors = { csk(0, rgb(225,165,35)), csk(0.4, rgb(255,230,115)), csk(0.7, rgb(255,145,40)), csk(1, rgb(225,165,35)) } },
     ["DEMON"]      = { Title = sc("DEMON"), Speed = 1.2, Colors = { csk(0, rgb(255,15,85)), csk(0.5, rgb(255,75,40)), csk(1, rgb(255,15,85)) } },
     ["PHANTOM"]    = { Title = sc("PHANTOM"), Speed = 1.15, Colors = { csk(0, rgb(10,245,160)), csk(0.5, rgb(10,210,255)), csk(1, rgb(10,245,160)) } }
 }
@@ -2386,11 +2385,11 @@ UI.auraScale, UI.shadowScale = mk("UIScale", UI.aura), mk("UIScale", UI.shadow)
 
 UI.mainFrame = mk("Frame", UI.gui, {
     AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.4, 0.5), Size = UDim2.new(0, 460, 0, 374),
-    BackgroundColor3 = Colors.Background, BackgroundTransparency = 0.19, ClipsDescendants = true, Active = true, ZIndex = 5,
+    BackgroundColor3 = Colors.Background, BackgroundTransparency = 0.095, ClipsDescendants = true, Active = true, ZIndex = 5,
     Corner = UDim.new(0, 18)
 })
 UI.mainStroke = mk("UIStroke", UI.mainFrame, {
-    Thickness = 1.15, Transparency = 0.30, Color = rgb(255, 255, 255),
+    Thickness = 1.45, Transparency = 0.18, Color = Colors.Primary,
     ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 })
 UI.strokeGrad = mk("UIGradient", UI.mainStroke, { Color = ColorSequence.new({ csk(0, Colors.Primary), csk(0.5, Colors.Purple), csk(1, Colors.Primary) }) })
@@ -2398,7 +2397,7 @@ UI.mainScale = mk("UIScale", UI.mainFrame)
 
 UI.topSpecularRim = mk("Frame", UI.mainFrame, {
     Size = UDim2.new(1, -64, 0, 1.5), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0),
-    BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.08, BorderSizePixel = 0, ZIndex = 16, Corner = UDim.new(1, 0)
+    BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.15, BorderSizePixel = 0, ZIndex = 16, Corner = UDim.new(1, 0)
 })
 UI.topRimGrad = mk("UIGradient", UI.topSpecularRim, {
     Color = ColorSequence.new({ csk(0, rgb(12, 16, 26)), csk(0.35, Colors.Primary), csk(0.65, Colors.Purple), csk(1, rgb(12, 16, 26)) })
@@ -2409,7 +2408,7 @@ UI.mainFrame:GetPropertyChangedSignal("Position"):Connect(function()
 end)
 
 mk("UIGradient", UI.mainFrame, {
-    Color = ColorSequence.new({ csk(0, rgb(247, 253, 255)), csk(0.5, rgb(222, 237, 250)), csk(1, rgb(190, 211, 231)) }),
+    Color = ColorSequence.new({ csk(0, rgb(22, 30, 46)), csk(0.5, rgb(13, 18, 29)), csk(1, rgb(9, 13, 21)) }),
     Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.02), NumberSequenceKeypoint.new(0.5, 0.05), NumberSequenceKeypoint.new(1, 0.03) }),
     Rotation = 35
 })
@@ -2938,7 +2937,7 @@ UI.ghostDrawerBtn = createDrawerOption("👻  GHOST MODE: OFF", 2, function()
             if inner then inner.BackgroundTransparency = 0.55 end
         end
     else
-        Svc.Tween:Create(UI.mainFrame, TweenInfo.new(0.35, Enum.EasingStyle.Quart), {BackgroundTransparency = 0.19}):Play()
+        Svc.Tween:Create(UI.mainFrame, TweenInfo.new(0.35, Enum.EasingStyle.Quart), {BackgroundTransparency = 0.095}):Play()
         Svc.Tween:Create(UI.glassSheen, TweenInfo.new(0.35), {BackgroundTransparency = 0.90}):Play()
         Svc.Tween:Create(UI.aura, TweenInfo.new(0.35), {ImageTransparency = 0.68}):Play()
         Svc.Tween:Create(UI.shadow, TweenInfo.new(0.35), {ImageTransparency = 0.24}):Play()
@@ -3318,10 +3317,10 @@ local function buildLiveBadgeElement(parentContainer, bData, zBase, customTextSi
 
     local badgeHost = mk("Frame", parentContainer, {
         Size = UDim2.fromOffset(tagWidth, customTextSize and 15 or 18),
-        BackgroundColor3 = rgb(13, 21, 32), BackgroundTransparency = 0.10, BorderSizePixel = 0,
-        ZIndex = zBase, Corner = UDim.new(0, 6)
+        BackgroundColor3 = rgb(9, 13, 22), BackgroundTransparency = 0.22, BorderSizePixel = 0,
+        ZIndex = zBase, Corner = UDim.new(0, 5)
     })
-    local pillStroke = mk("UIStroke", badgeHost, { Thickness = 1.5, Transparency = 0.08, Color = rgb(255, 255, 255), ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+    local pillStroke = mk("UIStroke", badgeHost, { Thickness = 1.1, Transparency = 0.25, Color = rgb(255, 255, 255), ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
     local strokeGradGlow = mk("UIGradient", pillStroke, { Color = badgeSeq })
 
     local badgeGlow = mk("TextLabel", badgeHost, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = titleStr, TextColor3 = rgb(255, 255, 255), TextTransparency = 0.45, Font = Enum.Font.GothamBlack, TextSize = tSz, ZIndex = zBase + 1 })
@@ -3336,6 +3335,7 @@ local function buildLiveBadgeElement(parentContainer, bData, zBase, customTextSi
         textGrad = textGrad, glowGrad = glowGrad, strokeGradGlow = strokeGradGlow,
         shineGrad = shineGrad, badgeGlow = badgeGlow,
         pillStroke = pillStroke, fx = bData.Fx,
+        motionPhase = (#titleStr % 7) * 0.31,
         speed = bData.Speed or 1.15
     })
     return badgeHost
@@ -6188,10 +6188,10 @@ local function addMessageToFeed(rawUserName, msg, privateUserTarget, isPrivateSe
         Name = "CardSurface", Size = isAnyMeme and UDim2.new(1, 0, 0, hasAvatarFrame and 164 or 152) or UDim2.new(1, 0, 0, 0),
         AutomaticSize = isAnyMeme and Enum.AutomaticSize.None or Enum.AutomaticSize.Y,
         BackgroundColor3 = hasBroadcastMention and Colors.SurfaceBroadcast or (isMentioned and Colors.MentionBg or (isSystemAI and Colors.SurfaceAI or (isSelf and Colors.SurfaceSelf or Colors.Surface))),
-        BackgroundTransparency = S.isGhostMode and 0.55 or 0.19, Text = "", AutoButtonColor = false, ClipsDescendants = false, ZIndex = 10, Corner = UDim.new(0, 10)
+        BackgroundTransparency = S.isGhostMode and 0.55 or 0.21, Text = "", AutoButtonColor = false, ClipsDescendants = false, ZIndex = 10, Corner = UDim.new(0, 11)
     })
-    mk("UIGradient", card, { Color = ColorSequence.new({ csk(0, rgb(255, 255, 255)), csk(0.6, rgb(222, 244, 255)), csk(1, rgb(169, 198, 224)) }), Rotation = 25 })
-    mk("Frame", card, { Size = UDim2.new(1, -24, 0, 1), Position = UDim2.new(0, 12, 0, 1), BackgroundColor3 = rgb(255, 255, 255), BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = 11 })
+    mk("UIGradient", card, { Color = ColorSequence.new({ csk(0, rgb(255, 255, 255)), csk(0.6, rgb(232, 240, 252)), csk(1, rgb(195, 206, 225)) }), Rotation = 25 })
+    mk("Frame", card, { Size = UDim2.new(1, -24, 0, 1), Position = UDim2.new(0, 12, 0, 1), BackgroundColor3 = rgb(255, 255, 255), BackgroundTransparency = 0.88, BorderSizePixel = 0, ZIndex = 11 })
 
     local cardScale = mk("UIScale", card, { Scale = 0.96 })
     Svc.Tween:Create(cardScale, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play()
@@ -6294,7 +6294,7 @@ local function addMessageToFeed(rawUserName, msg, privateUserTarget, isPrivateSe
 
     local cStroke = mk("UIStroke", card, {
         Thickness = (hasBroadcastMention and 1.8) or ((isMentioned or isSystemAI) and 1.25 or 1.0),
-        Transparency = isMentioned and 0.22 or (isSystemAI and 0.18 or (isSelf and 0.20 or 0.48)),
+        Transparency = isMentioned and 0.22 or (isSystemAI and 0.42 or (isSelf and 0.45 or 0.74)),
         Color = hasBroadcastMention and Colors.MentionGold or (isMentioned and Colors.MentionGold or (isSystemAI and Colors.Purple or (isSelf and Colors.Primary or Colors.SurfaceHover))),
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     })
@@ -6379,7 +6379,7 @@ local function addMessageToFeed(rawUserName, msg, privateUserTarget, isPrivateSe
         bHost.LayoutOrder = 1
     end
 
-    local nameLbl = mk("TextLabel", topIdentityRow, { AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0), BackgroundTransparency = 1, RichText = true, Text = sanitizeXml(dispName), TextColor3 = isSystemAI and Colors.Purple or (S.currentThemeIdx == 2 and rgb(255, 65, 100) or Colors.Primary), Font = Enum.Font.GothamBlack, TextSize = 12.5, LayoutOrder = 2, ZIndex = 13 })
+    local nameLbl = mk("TextLabel", topIdentityRow, { AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0), BackgroundTransparency = 1, RichText = true, Text = sanitizeXml(dispName), TextColor3 = isSystemAI and rgb(0, 235, 255) or (S.currentThemeIdx == 2 and rgb(255, 65, 100) or Colors.Primary), Font = Enum.Font.GothamBlack, TextSize = 12.5, LayoutOrder = 2, ZIndex = 13 })
     crispText(nameLbl, 0.25)
 
     if isAdminUser or isSystemAI then
@@ -6859,7 +6859,7 @@ S.activateEditBanner = function(msgLabel, oldText)
     updateDmHeaderLayout()
 end
 
-local inputContainer = mk("Frame", UI.mainFrame, { Size = UDim2.new(1, -24, 0, 46), Position = UDim2.new(0, 12, 1, -54), BackgroundColor3 = rgb(25, 43, 59), BackgroundTransparency = 0.23, ZIndex = 12, Corner = UDim.new(1, 0) })
+local inputContainer = mk("Frame", UI.mainFrame, { Size = UDim2.new(1, -24, 0, 46), Position = UDim2.new(0, 12, 1, -54), BackgroundColor3 = rgb(13, 18, 29), BackgroundTransparency = 0.13, ZIndex = 12, Corner = UDim.new(1, 0) })
 UI.inputContainer = inputContainer
 mk("UIGradient", inputContainer, { Color = ColorSequence.new({ csk(0, rgb(255, 255, 255)), csk(1, rgb(195, 208, 230)) }), Rotation = 90 })
 local inputStroke = mk("UIStroke", inputContainer, { Thickness = 1.25, Color = rgb(255, 255, 255), Transparency = 0.42, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
@@ -7495,7 +7495,7 @@ UI.openBtn.MouseButton1Click:Connect(function()
     Svc.Tween:Create(UI.mainScale, tInfo2, {Scale = 1}):Play()
     Svc.Tween:Create(UI.auraScale, tInfo2, {Scale = 1}):Play()
     Svc.Tween:Create(UI.shadowScale, tInfo2, {Scale = 1}):Play()
-    Svc.Tween:Create(UI.mainFrame, tInfo3, {BackgroundTransparency = S.isGhostMode and 0.65 or 0.19}):Play()
+    Svc.Tween:Create(UI.mainFrame, tInfo3, {BackgroundTransparency = S.isGhostMode and 0.65 or 0.095}):Play()
     Svc.Tween:Create(UI.aura, tInfo3, {ImageTransparency = S.isGhostMode and 0.90 or 0.68}):Play()
     Svc.Tween:Create(UI.shadow, tInfo3, {ImageTransparency = S.isGhostMode and 0.55 or 0.24}):Play()
     task.delay(0.15, scrollToFeedBottom)
@@ -7568,20 +7568,25 @@ task.spawn(function()
                 local item = S.activeBadgesList[i]
                 if item.textGrad and item.textGrad.Parent and item.glowGrad and item.glowGrad.Parent then
                     local sSpeed = item.speed or 1.15
-                    local rot = (t * 58 * sSpeed) % 360
-                    local wave = math.sin(t * 1.6 * sSpeed) * 0.35
+                    local phase = t * sSpeed + (item.motionPhase or 0)
+                    local rot = (t * 58 * sSpeed + math.sin(phase * 0.85) * 18) % 360
+                    local wave = math.sin(phase * 1.6) * 0.35 + math.sin(phase * 0.7) * 0.06
                     item.textGrad.Rotation = rot; item.textGrad.Offset = Vector2.new(wave, 0)
                     item.glowGrad.Rotation = rot; item.glowGrad.Offset = Vector2.new(-wave, 0)
                     if item.strokeGradGlow and item.strokeGradGlow.Parent then item.strokeGradGlow.Rotation = (rot + 180) % 360 end
-                    if item.shineGrad and item.shineGrad.Parent then item.shineGrad.Offset = Vector2.new(((t * 0.8 * sSpeed) % 2.4) - 1.2, 0) end
+                    if item.shineGrad and item.shineGrad.Parent then
+                        local sweep = (phase * 0.36) % 1
+                        local eased = sweep * sweep * (3 - 2 * sweep)
+                        item.shineGrad.Offset = Vector2.new(-1.25 + eased * 2.5, math.sin(phase * 0.9) * 0.08)
+                    end
                     local breathPulse = (math.sin(t * 2.4 * sSpeed) + 1) / 2
                     if item.badgeGlow and item.badgeGlow.Parent then item.badgeGlow.TextTransparency = 0.42 + (breathPulse * 0.22) end
                     -- Existing custom FX retain exclusive control of their stroke.
                     if not item.fx and item.pillStroke and item.pillStroke.Parent then
-                        item.pillStroke.Transparency = 0.06 + breathPulse * 0.20
+                        item.pillStroke.Transparency = 0.12 + breathPulse * 0.20
                     end
                     if item.shineGrad and item.shineGrad.Parent then
-                        item.shineGrad.Rotation = 12 + math.sin(t * 0.65 * sSpeed) * 8
+                        item.shineGrad.Rotation = 18 + math.sin(phase * 0.65) * 12
                     end
                 else
                     table.remove(S.activeBadgesList, i)
@@ -8218,7 +8223,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         lastAsk = tick()
         local lowRest = rest:lower()
         if key == "ai" and (lowRest == "new?" or lowRest == "new" or lowRest == "what's new?" or lowRest == "whats new?" or lowRest == "changelog" or lowRest == "update") then
-            say("ai", "V57 Sapphire Glass: brighter icy cyan, translucent main panel and chat cards, polished glass input and softer metallic edge highlights. Existing tag animations retained. Live FPS not verified.", scope)
+            say("ai", "V58 Classic UI: original Lightweight theme and panel styling restored, advanced tag shine and breathing gradients, existing header cleanup retained. Live FPS not verified.", scope)
             return
         end
         if lowRest == "agents" or lowRest == "help" or lowRest == "list" then listAgents(scope); return end
@@ -10702,15 +10707,15 @@ local function TXR_TagEngineInit()
 
     UI.tagEngineModal = mk("Frame", UI.mainFrame, {
         Size = UDim2.fromOffset(346, 352), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-        BackgroundColor3 = rgb(11, 17, 26), BackgroundTransparency = 0.04, Visible = false, ClipsDescendants = true, ZIndex = 420,
+        BackgroundColor3 = rgb(10, 14, 22), BackgroundTransparency = 0.04, Visible = false, ClipsDescendants = true, ZIndex = 420,
         Corner = UDim.new(0, 16), Stroke = { Color = GOLD, Thickness = 1.4, Transparency = 0.2 }
     })
     local teScale = mk("UIScale", UI.tagEngineModal, { Scale = 0 })
-    mk("UIGradient", UI.tagEngineModal, { Rotation = 140, Color = ColorSequence.new({ csk(0, rgb(255, 255, 255)), csk(0.55, rgb(221, 237, 250)), csk(1, rgb(186, 209, 232)) }) })
+    mk("UIGradient", UI.tagEngineModal, { Rotation = 140, Color = ColorSequence.new({ csk(0, rgb(30, 22, 12)), csk(0.55, rgb(11, 15, 24)), csk(1, rgb(8, 10, 16)) }) })
 
     mk("TextLabel", UI.tagEngineModal, {
         Size = UDim2.new(1, -44, 0, 26), Position = UDim2.fromOffset(12, 5), BackgroundTransparency = 1,
-        Text = "🏷️ " .. sc("OWNER TAG ENGINE") .. "  •  " .. sc("SAPPHIRE V57"), TextColor3 = GOLD,
+        Text = "🏷️ " .. sc("OWNER TAG ENGINE") .. "  •  " .. sc("60-FPS FRAMES"), TextColor3 = GOLD,
         Font = Enum.Font.GothamBlack, TextSize = 10.2, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 421
     })
     local teClose = mk("TextButton", UI.tagEngineModal, {
@@ -10760,7 +10765,7 @@ local function TXR_TagEngineInit()
     })
     mk("UIListLayout", chipsScroll, { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5) })
     local tgtBox = mk("TextBox", secTarget, {
-        Size = UDim2.new(0.70, -3, 0, 26), Position = UDim2.fromOffset(0, 44), BackgroundColor3 = rgb(18, 29, 42), Text = "",
+        Size = UDim2.new(0.70, -3, 0, 26), Position = UDim2.fromOffset(0, 44), BackgroundColor3 = rgb(17, 23, 36), Text = "",
         PlaceholderText = sc("Type any username..."), PlaceholderColor3 = Colors.SubText, TextColor3 = Color3.new(1, 1, 1),
         Font = Enum.Font.GothamBold, TextSize = 9.6, ClearTextOnFocus = false, ZIndex = 424,
         Corner = UDim.new(0, 8), Stroke = { Color = Colors.PrimaryDark, Thickness = 1, Transparency = 0.45 }
@@ -10772,7 +10777,7 @@ local function TXR_TagEngineInit()
     applySpringHover(tgtSetBtn)
 
     local secStat = section(22, 2)
-    local statPill = mk("Frame", secStat, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(42, 26, 35), ZIndex = 423, Corner = UDim.new(0, 8), Stroke = { Color = Colors.PrimaryDark, Thickness = 0.9, Transparency = 0.4 } })
+    local statPill = mk("Frame", secStat, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(15, 20, 32), ZIndex = 423, Corner = UDim.new(0, 8), Stroke = { Color = Colors.PrimaryDark, Thickness = 0.9, Transparency = 0.4 } })
     local statLbl = mk("TextLabel", statPill, {
         Size = UDim2.new(1, -14, 1, 0), Position = UDim2.fromOffset(8, 0), BackgroundTransparency = 1, Text = "",
         TextColor3 = Colors.Primary, Font = Enum.Font.GothamBlack, TextSize = 9.0, TextXAlignment = Enum.TextXAlignment.Left,
@@ -10785,9 +10790,9 @@ local function TXR_TagEngineInit()
 
     local secGrid = section(124, 4)
     local teGrid = mk("ScrollingFrame", secGrid, {
-        Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(32, 20, 28), BackgroundTransparency = 0.2, ScrollBarThickness = 2,
+        Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(12, 17, 27), BackgroundTransparency = 0.2, ScrollBarThickness = 2,
         ScrollBarImageColor3 = GOLD, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(0, 0, 0, 0), ZIndex = 423,
-        Corner = UDim.new(0, 10), Stroke = { Color = rgb(46, 71, 90), Thickness = 1, Transparency = 0.3 }
+        Corner = UDim.new(0, 10), Stroke = { Color = rgb(40, 48, 66), Thickness = 1, Transparency = 0.3 }
     })
     mk("UIPadding", teGrid, { PaddingTop = UDim.new(0, 5), PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5) })
     mk("UIGridLayout", teGrid, { CellSize = UDim2.new(0.5, -5, 0, 36), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder })
@@ -10801,7 +10806,7 @@ local function TXR_TagEngineInit()
     })
     mk("UIListLayout", durScroll, { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5) })
     local durCustomBox = mk("TextBox", secDur, {
-        Size = UDim2.new(0.62, -3, 0, 26), Position = UDim2.fromOffset(0, 44), BackgroundColor3 = rgb(18, 29, 42), Text = "",
+        Size = UDim2.new(0.62, -3, 0, 26), Position = UDim2.fromOffset(0, 44), BackgroundColor3 = rgb(17, 23, 36), Text = "",
         PlaceholderText = sc("Custom minutes (e.g. 45)"), PlaceholderColor3 = Colors.SubText, TextColor3 = Color3.new(1, 1, 1),
         Font = Enum.Font.GothamBold, TextSize = 9.4, ClearTextOnFocus = false, ZIndex = 424,
         Corner = UDim.new(0, 8), Stroke = { Color = Colors.PrimaryDark, Thickness = 1, Transparency = 0.45 }
@@ -10813,7 +10818,7 @@ local function TXR_TagEngineInit()
 
     local secPartner = section(30, 6)
     local partnerBox = mk("TextBox", secPartner, {
-        Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = rgb(18, 29, 42), Text = "",
+        Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = rgb(17, 23, 36), Text = "",
         PlaceholderText = sc("Couple frame partner username (optional)"), PlaceholderColor3 = Colors.SubText, TextColor3 = Color3.new(1, 1, 1),
         Font = Enum.Font.GothamBold, TextSize = 9.2, ClearTextOnFocus = false, ZIndex = 424,
         Corner = UDim.new(0, 8), Stroke = { Color = Colors.PrimaryDark, Thickness = 1, Transparency = 0.45 }
@@ -10856,8 +10861,8 @@ local function TXR_TagEngineInit()
         local order = 1
         local function addRow(titleTxt, rec, onRemove)
             local row = mk("Frame", secActive, {
-                Name = "ActRow", Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = rgb(18, 27, 40), LayoutOrder = order, ZIndex = 423,
-                Corner = UDim.new(0, 8), Stroke = { Color = rgb(46, 71, 90), Thickness = 0.9, Transparency = 0.3 }
+                Name = "ActRow", Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = rgb(16, 22, 34), LayoutOrder = order, ZIndex = 423,
+                Corner = UDim.new(0, 8), Stroke = { Color = rgb(40, 48, 66), Thickness = 0.9, Transparency = 0.3 }
             })
             order = order + 1
             mk("TextLabel", row, { Size = UDim2.new(0.5, 0, 1, 0), Position = UDim2.fromOffset(8, 0), BackgroundTransparency = 1, Text = titleTxt, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBlack, TextSize = 9.2, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 424 })
@@ -10913,8 +10918,8 @@ local function TXR_TagEngineInit()
                 local selected = engineSel and engineSel.kind == "frame" and engineSel.key == idx
                 local has = isFrameValid(tLow, idx)
                 local cell = mk("TextButton", teGrid, {
-                    BackgroundColor3 = selected and rgb(47, 39, 24) or rgb(18, 27, 40), Text = "", AutoButtonColor = false, LayoutOrder = idx, ZIndex = 424,
-                    Corner = UDim.new(0, 9), Stroke = { Color = selected and GOLD or rgb(46, 71, 90), Thickness = selected and 1.6 or 1, Transparency = selected and 0.05 or 0.3 }
+                    BackgroundColor3 = selected and rgb(46, 36, 14) or rgb(16, 22, 34), Text = "", AutoButtonColor = false, LayoutOrder = idx, ZIndex = 424,
+                    Corner = UDim.new(0, 9), Stroke = { Color = selected and GOLD or rgb(40, 48, 66), Thickness = selected and 1.6 or 1, Transparency = selected and 0.05 or 0.3 }
                 })
                 local sw = mk("Frame", cell, { Size = UDim2.fromOffset(26, 26), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), BackgroundTransparency = 1, ZIndex = 425, Corner = UDim.new(1, 0) })
                 local sst = mk("UIStroke", sw, { Thickness = 2.4, Color = Color3.new(1, 1, 1), ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
@@ -10937,8 +10942,8 @@ local function TXR_TagEngineInit()
                 local selected = engineSel and engineSel.kind == "glow" and engineSel.key == idx
                 local has = isGlowValid(tLow, idx)
                 local cell = mk("TextButton", teGrid, {
-                    BackgroundColor3 = selected and rgb(47, 39, 24) or rgb(18, 27, 40), Text = "", AutoButtonColor = false, LayoutOrder = idx, ZIndex = 424,
-                    Corner = UDim.new(0, 9), Stroke = { Color = selected and GOLD or rgb(46, 71, 90), Thickness = selected and 1.6 or 1, Transparency = selected and 0.05 or 0.3 }
+                    BackgroundColor3 = selected and rgb(46, 36, 14) or rgb(16, 22, 34), Text = "", AutoButtonColor = false, LayoutOrder = idx, ZIndex = 424,
+                    Corner = UDim.new(0, 9), Stroke = { Color = selected and GOLD or rgb(40, 48, 66), Thickness = selected and 1.6 or 1, Transparency = selected and 0.05 or 0.3 }
                 })
                 local sw = mk("Frame", cell, { Size = UDim2.fromOffset(26, 26), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 425, Corner = UDim.new(1, 0) })
                 mk("UIGradient", sw, { Color = gp.seq, Rotation = 45 })
@@ -10961,8 +10966,8 @@ local function TXR_TagEngineInit()
                     local selected = engineSel and engineSel.kind == "tag" and engineSel.key == key
                     local has = isTagValid(tLow, key)
                     local cell = mk("TextButton", teGrid, {
-                        BackgroundColor3 = selected and rgb(47, 39, 24) or rgb(18, 27, 40), Text = "", AutoButtonColor = false, LayoutOrder = idx, ZIndex = 424,
-                        Corner = UDim.new(0, 9), Stroke = { Color = selected and GOLD or rgb(46, 71, 90), Thickness = selected and 1.6 or 1, Transparency = selected and 0.05 or 0.3 }
+                        BackgroundColor3 = selected and rgb(46, 36, 14) or rgb(16, 22, 34), Text = "", AutoButtonColor = false, LayoutOrder = idx, ZIndex = 424,
+                        Corner = UDim.new(0, 9), Stroke = { Color = selected and GOLD or rgb(40, 48, 66), Thickness = selected and 1.6 or 1, Transparency = selected and 0.05 or 0.3 }
                     })
                     local b = buildLiveBadgeElement(cell, bData, 425)
                     b.AnchorPoint = Vector2.new(0.5, 0.5); b.Position = UDim2.fromScale(0.5, 0.5)
@@ -11838,7 +11843,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR ReChat V57 Sapphire Glass is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR ReChat V58 Classic UI is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
@@ -17894,19 +17899,19 @@ pcall(function()
     for _, g in ipairs(mf:GetChildren()) do
         if g:IsA("UIGradient") and g.Rotation == 35 then
             g.Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, Color3.fromRGB(247, 253, 255)),
-                ColorSequenceKeypoint.new(0.45, Color3.fromRGB(222, 237, 250)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 211, 231)),
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(21, 26, 43)),
+                ColorSequenceKeypoint.new(0.45, Color3.fromRGB(12, 15, 27)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(7, 9, 17)),
             })
         end
     end
     pcall(function()
-        UI.mainStroke.Thickness = 1.45
-        UI.mainStroke.Transparency = 0.18
+        UI.mainStroke.Thickness = 1.2
+        UI.mainStroke.Transparency = 0.3
     end)
 do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY=os.clock() end end
-    pcall(function() UI.glassSheen.BackgroundTransparency = 0.92 end)
-    pcall(function() UI.topSpecularRim.BackgroundTransparency = 0.23 end)
+    pcall(function() UI.glassSheen.BackgroundTransparency = 0.94 end)
+    pcall(function() UI.topSpecularRim.BackgroundTransparency = 0.3 end)
     local function soften(card)
         if not card or not card:IsA("GuiObject") then return end
         for _, c in ipairs(card:GetChildren()) do
