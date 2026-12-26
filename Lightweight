@@ -17969,5 +17969,3 @@ Svc.bootStep()
         feed.ChildAdded:Connect(function(c) task.defer(soften, c) end)
     end
 end)
-
-Svc.bootStep = function() end
