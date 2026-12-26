@@ -1,4 +1,4 @@
--- TXR RECHAT | V56 SAPPHIRE | cyan restoration and header polish
+-- TXR RECHAT | V57 SAPPHIRE GLASS | icy cyan and glass polish
 -- Existing wire protocol, feature names and campaign identifiers retained.
 -- =========================================================
 -- 🌐 UNIVERSAL EXECUTOR & STORAGE COMPATIBILITY SHIM
@@ -2248,14 +2248,14 @@ local Colors = {
     InstaBlue = rgb(0, 168, 255),
     ObsidianBase = rgb(10, 13, 19), ObsidianCard = rgb(15, 19, 28)
 }
-Themes[1].Primary, Themes[1].PrimaryDark, Themes[1].Accent, Themes[1].ActiveTint = rgb(66, 226, 235), rgb(23, 131, 151), rgb(135, 167, 248), rgb(17, 37, 49)
+Themes[1].Primary, Themes[1].PrimaryDark, Themes[1].Accent, Themes[1].ActiveTint = rgb(163, 247, 255), rgb(54, 163, 190), rgb(147, 191, 250), rgb(22, 44, 59)
 Themes[2].Primary, Themes[2].PrimaryDark, Themes[2].Accent, Themes[2].ActiveTint = rgb(255, 92, 120), rgb(178, 42, 72), rgb(255, 162, 74), rgb(45, 17, 29)
 Themes[3].Primary, Themes[3].PrimaryDark, Themes[3].Accent, Themes[3].ActiveTint = rgb(184, 124, 255), rgb(118, 62, 190), rgb(72, 202, 255), rgb(33, 19, 51)
 Themes[4].Primary, Themes[4].PrimaryDark, Themes[4].Accent, Themes[4].ActiveTint = rgb(245, 202, 98), rgb(176, 132, 40), rgb(255, 124, 112), rgb(45, 37, 19)
-Colors.Background, Colors.Surface, Colors.SurfaceSelf = rgb(11, 17, 25), rgb(17, 25, 36), rgb(17, 34, 46)
-Colors.SurfaceAI, Colors.SurfaceBroadcast, Colors.SurfaceHover = rgb(21, 29, 45), rgb(40, 33, 22), rgb(31, 44, 57)
+Colors.Background, Colors.Surface, Colors.SurfaceSelf = rgb(10, 19, 29), rgb(22, 39, 54), rgb(23, 47, 63)
+Colors.SurfaceAI, Colors.SurfaceBroadcast, Colors.SurfaceHover = rgb(25, 36, 55), rgb(40, 33, 22), rgb(36, 55, 70)
 Colors.ActiveTint, Colors.Primary, Colors.PrimaryDark, Colors.Purple = Themes[1].ActiveTint, Themes[1].Primary, Themes[1].PrimaryDark, Themes[1].Accent
-Colors.Danger, Colors.Warning, Colors.Text, Colors.SubText = rgb(255, 86, 110), rgb(255, 186, 68), rgb(238, 246, 252), rgb(157, 179, 199)
+Colors.Danger, Colors.Warning, Colors.Text, Colors.SubText = rgb(255, 86, 110), rgb(255, 186, 68), rgb(236, 252, 255), rgb(170, 193, 211)
 Colors.TextDark, Colors.MentionGold, Colors.MentionBg, Colors.OnlineGreen = rgb(8, 11, 20), rgb(255, 210, 100), rgb(41, 33, 17), rgb(54, 226, 150)
 Colors.InstaBlue, Colors.ObsidianBase, Colors.ObsidianCard = rgb(66, 162, 255), rgb(10, 16, 24), rgb(17, 25, 36)
 
@@ -2386,11 +2386,11 @@ UI.auraScale, UI.shadowScale = mk("UIScale", UI.aura), mk("UIScale", UI.shadow)
 
 UI.mainFrame = mk("Frame", UI.gui, {
     AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.4, 0.5), Size = UDim2.new(0, 460, 0, 374),
-    BackgroundColor3 = Colors.Background, BackgroundTransparency = 0.095, ClipsDescendants = true, Active = true, ZIndex = 5,
+    BackgroundColor3 = Colors.Background, BackgroundTransparency = 0.19, ClipsDescendants = true, Active = true, ZIndex = 5,
     Corner = UDim.new(0, 18)
 })
 UI.mainStroke = mk("UIStroke", UI.mainFrame, {
-    Thickness = 1.45, Transparency = 0.18, Color = rgb(255, 255, 255),
+    Thickness = 1.15, Transparency = 0.30, Color = rgb(255, 255, 255),
     ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 })
 UI.strokeGrad = mk("UIGradient", UI.mainStroke, { Color = ColorSequence.new({ csk(0, Colors.Primary), csk(0.5, Colors.Purple), csk(1, Colors.Primary) }) })
@@ -2398,7 +2398,7 @@ UI.mainScale = mk("UIScale", UI.mainFrame)
 
 UI.topSpecularRim = mk("Frame", UI.mainFrame, {
     Size = UDim2.new(1, -64, 0, 1.5), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0),
-    BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.15, BorderSizePixel = 0, ZIndex = 16, Corner = UDim.new(1, 0)
+    BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.08, BorderSizePixel = 0, ZIndex = 16, Corner = UDim.new(1, 0)
 })
 UI.topRimGrad = mk("UIGradient", UI.topSpecularRim, {
     Color = ColorSequence.new({ csk(0, rgb(12, 16, 26)), csk(0.35, Colors.Primary), csk(0.65, Colors.Purple), csk(1, rgb(12, 16, 26)) })
@@ -2938,7 +2938,7 @@ UI.ghostDrawerBtn = createDrawerOption("👻  GHOST MODE: OFF", 2, function()
             if inner then inner.BackgroundTransparency = 0.55 end
         end
     else
-        Svc.Tween:Create(UI.mainFrame, TweenInfo.new(0.35, Enum.EasingStyle.Quart), {BackgroundTransparency = 0.095}):Play()
+        Svc.Tween:Create(UI.mainFrame, TweenInfo.new(0.35, Enum.EasingStyle.Quart), {BackgroundTransparency = 0.19}):Play()
         Svc.Tween:Create(UI.glassSheen, TweenInfo.new(0.35), {BackgroundTransparency = 0.90}):Play()
         Svc.Tween:Create(UI.aura, TweenInfo.new(0.35), {ImageTransparency = 0.68}):Play()
         Svc.Tween:Create(UI.shadow, TweenInfo.new(0.35), {ImageTransparency = 0.24}):Play()
@@ -6188,10 +6188,10 @@ local function addMessageToFeed(rawUserName, msg, privateUserTarget, isPrivateSe
         Name = "CardSurface", Size = isAnyMeme and UDim2.new(1, 0, 0, hasAvatarFrame and 164 or 152) or UDim2.new(1, 0, 0, 0),
         AutomaticSize = isAnyMeme and Enum.AutomaticSize.None or Enum.AutomaticSize.Y,
         BackgroundColor3 = hasBroadcastMention and Colors.SurfaceBroadcast or (isMentioned and Colors.MentionBg or (isSystemAI and Colors.SurfaceAI or (isSelf and Colors.SurfaceSelf or Colors.Surface))),
-        BackgroundTransparency = S.isGhostMode and 0.55 or 0.08, Text = "", AutoButtonColor = false, ClipsDescendants = false, ZIndex = 10, Corner = UDim.new(0, 10)
+        BackgroundTransparency = S.isGhostMode and 0.55 or 0.19, Text = "", AutoButtonColor = false, ClipsDescendants = false, ZIndex = 10, Corner = UDim.new(0, 10)
     })
-    mk("UIGradient", card, { Color = ColorSequence.new({ csk(0, rgb(255, 255, 255)), csk(0.6, rgb(233, 246, 255)), csk(1, rgb(199, 219, 240)) }), Rotation = 25 })
-    mk("Frame", card, { Size = UDim2.new(1, -24, 0, 1), Position = UDim2.new(0, 12, 0, 1), BackgroundColor3 = rgb(255, 255, 255), BackgroundTransparency = 0.88, BorderSizePixel = 0, ZIndex = 11 })
+    mk("UIGradient", card, { Color = ColorSequence.new({ csk(0, rgb(255, 255, 255)), csk(0.6, rgb(222, 244, 255)), csk(1, rgb(169, 198, 224)) }), Rotation = 25 })
+    mk("Frame", card, { Size = UDim2.new(1, -24, 0, 1), Position = UDim2.new(0, 12, 0, 1), BackgroundColor3 = rgb(255, 255, 255), BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = 11 })
 
     local cardScale = mk("UIScale", card, { Scale = 0.96 })
     Svc.Tween:Create(cardScale, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play()
@@ -6859,7 +6859,7 @@ S.activateEditBanner = function(msgLabel, oldText)
     updateDmHeaderLayout()
 end
 
-local inputContainer = mk("Frame", UI.mainFrame, { Size = UDim2.new(1, -24, 0, 46), Position = UDim2.new(0, 12, 1, -54), BackgroundColor3 = rgb(13, 18, 29), BackgroundTransparency = 0.13, ZIndex = 12, Corner = UDim.new(1, 0) })
+local inputContainer = mk("Frame", UI.mainFrame, { Size = UDim2.new(1, -24, 0, 46), Position = UDim2.new(0, 12, 1, -54), BackgroundColor3 = rgb(25, 43, 59), BackgroundTransparency = 0.23, ZIndex = 12, Corner = UDim.new(1, 0) })
 UI.inputContainer = inputContainer
 mk("UIGradient", inputContainer, { Color = ColorSequence.new({ csk(0, rgb(255, 255, 255)), csk(1, rgb(195, 208, 230)) }), Rotation = 90 })
 local inputStroke = mk("UIStroke", inputContainer, { Thickness = 1.25, Color = rgb(255, 255, 255), Transparency = 0.42, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
@@ -7495,7 +7495,7 @@ UI.openBtn.MouseButton1Click:Connect(function()
     Svc.Tween:Create(UI.mainScale, tInfo2, {Scale = 1}):Play()
     Svc.Tween:Create(UI.auraScale, tInfo2, {Scale = 1}):Play()
     Svc.Tween:Create(UI.shadowScale, tInfo2, {Scale = 1}):Play()
-    Svc.Tween:Create(UI.mainFrame, tInfo3, {BackgroundTransparency = S.isGhostMode and 0.65 or 0.095}):Play()
+    Svc.Tween:Create(UI.mainFrame, tInfo3, {BackgroundTransparency = S.isGhostMode and 0.65 or 0.19}):Play()
     Svc.Tween:Create(UI.aura, tInfo3, {ImageTransparency = S.isGhostMode and 0.90 or 0.68}):Play()
     Svc.Tween:Create(UI.shadow, tInfo3, {ImageTransparency = S.isGhostMode and 0.55 or 0.24}):Play()
     task.delay(0.15, scrollToFeedBottom)
@@ -8218,7 +8218,7 @@ do local __c=os.clock() if __c-(_G.__TXRY or 0)>0.009 then task.wait() _G.__TXRY
         lastAsk = tick()
         local lowRest = rest:lower()
         if key == "ai" and (lowRest == "new?" or lowRest == "new" or lowRest == "what's new?" or lowRest == "whats new?" or lowRest == "changelog" or lowRest == "update") then
-            say("ai", "V56 Sapphire: restored cool cyan and graphite UI, refined chat cards and tag studio, clean animated header with responsive title sizing. Existing badge effects retained. Live FPS not verified.", scope)
+            say("ai", "V57 Sapphire Glass: brighter icy cyan, translucent main panel and chat cards, polished glass input and softer metallic edge highlights. Existing tag animations retained. Live FPS not verified.", scope)
             return
         end
         if lowRest == "agents" or lowRest == "help" or lowRest == "list" then listAgents(scope); return end
@@ -10710,7 +10710,7 @@ local function TXR_TagEngineInit()
 
     mk("TextLabel", UI.tagEngineModal, {
         Size = UDim2.new(1, -44, 0, 26), Position = UDim2.fromOffset(12, 5), BackgroundTransparency = 1,
-        Text = "🏷️ " .. sc("OWNER TAG ENGINE") .. "  •  " .. sc("SAPPHIRE V56"), TextColor3 = GOLD,
+        Text = "🏷️ " .. sc("OWNER TAG ENGINE") .. "  •  " .. sc("SAPPHIRE V57"), TextColor3 = GOLD,
         Font = Enum.Font.GothamBlack, TextSize = 10.2, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 421
     })
     local teClose = mk("TextButton", UI.tagEngineModal, {
@@ -11838,7 +11838,7 @@ do
         SessionJoinShown[lp.Name:lower()] = true
         addJoinNotice(lp.DisplayName, "server", sc("joined the server"))
         addMessageToFeed("System::" .. BRAND_TITLE,
-            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR ReChat V56 Sapphire is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
+            "Welcome, " .. tostring(lp.DisplayName) .. ". TXR ReChat V57 Sapphire Glass is online: AI agents, secure DMs, Group Chats and Meme Studio are ready. Type @agents to meet your AI assistants.",
             nil, false, game.JobId, "server")
         if #_G.TXR_GlobalHistoryCache == 0 then
             addMessageToFeed("System::" .. BRAND_TITLE, "Global network connected. Permanent chat storage is active.", nil, false, game.JobId, "global")
